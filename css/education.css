@@ -490,7 +490,14 @@ code[class*="language-"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   list-style: none;
+}
+
+.edu-faq-question {
+  display: inline;
+  flex: 1;
+  text-align: left;
 }
 
 .edu-faq-summary::-webkit-details-marker {

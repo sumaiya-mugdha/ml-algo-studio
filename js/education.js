@@ -2163,6 +2163,2694 @@ if __name__ == "__main__":
           reason: 'Uses covariance ellipses around classes, which align exactly with principal components when features are decorrelated.'
         }
       ]
+    },
+
+    /* ========================================================================
+       FOUNDATIONS (BATCH 1)
+       ======================================================================== */
+
+    'what-is-a-model': {
+      id: 'what-is-a-model',
+      title: 'What Is a Model?',
+      category: 'Foundations',
+      difficulty: 'Beginner',
+      summary: 'In machine learning, a model is a parameterized mathematical mapping $f_\\theta(x)$ that transforms observed inputs $x$ into predicted targets $\\hat{y}$. Rather than manually writing hard-coded if-else logic, learning algorithms optimize parameter weights $\\theta = (w, b)$ against training data so that predictions mirror the underlying data-generating process.',
+      prerequisites: [
+        'Slope-Intercept Equation ($y = mx + b$)',
+        'Input Features ($x$) vs. Target Labels ($y$)',
+        'Prediction Residuals ($e = y - \\hat{y}$)'
+      ],
+      math: {
+        intro: 'A mathematical model approximates an unknown data-generating function $y = f^*(x) + \\epsilon$ using an adjustable hypothesis function $f_\\theta(x)$. The goal is to discover parameters $\\theta$ that minimize the discrepancy between true targets and model predictions.',
+        equations: [
+          {
+            name: 'Linear Hypothesis Function',
+            latex: '\\hat{y}_i = f_\\theta(x_i) = w x_i + b',
+            description: 'Computes continuous prediction $\\hat{y}_i$ for input $x_i$, parameterized by slope $w$ (rate of change) and intercept $b$ (baseline offset).',
+            canvasConnection: 'The solid orange straight line spanning across the 2D coordinate grid.'
+          },
+          {
+            name: 'Point-Wise Residual (Error)',
+            latex: 'e_i = y_i - \\hat{y}_i = y_i - (w x_i + b)',
+            description: 'The signed vertical distance between the actual observed point $y_i$ and the hypothesis prediction line.',
+            canvasConnection: 'The vertical dashed lines connecting each data dot to the regression line.'
+          },
+          {
+            name: 'Sum of Squared Errors (SSE Cost)',
+            latex: 'J(w, b) = \\sum_{i=1}^{N} (y_i - (w x_i + b))^2',
+            description: 'Aggregates all individual squared residuals into a single scalar cost metric representing overall goodness-of-fit.',
+            canvasConnection: 'The live MSE and R² readouts displayed in the metrics panel below the canvas.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Manual Parameter Evaluation & Error Calculation)',
+          description: 'Let us evaluate how a linear hypothesis model $\\hat{y} = 1.2x + 0.5$ predicts targets for three sample data points: $P_1(1, 2)$, $P_2(2, 3)$, and $P_3(3, 5)$.',
+          points: [
+            { x: 1, y: 2 },
+            { x: 2, y: 3 },
+            { x: 3, y: 5 }
+          ],
+          steps: [
+            {
+              step: 'Step 1: Compute Hypothesis Predictions',
+              heading: 'Evaluate $\\hat{y}_i = 1.2x_i + 0.5$ for each input point',
+              latex: '\\hat{y}_1 = 1.2(1) + 0.5 = 1.7, \\quad \\hat{y}_2 = 1.2(2) + 0.5 = 2.9, \\quad \\hat{y}_3 = 1.2(3) + 0.5 = 4.1'
+            },
+            {
+              step: 'Step 2: Compute Residual Errors',
+              heading: 'Calculate signed residuals $e_i = y_i - \\hat{y}_i$',
+              latex: 'e_1 = 2 - 1.7 = +0.3, \\quad e_2 = 3 - 2.9 = +0.1, \\quad e_3 = 5 - 4.1 = +0.9'
+            },
+            {
+              step: 'Step 3: Calculate Squared Errors',
+              heading: 'Square each individual residual to eliminate signs and penalize larger gaps',
+              latex: 'e_1^2 = (0.3)^2 = 0.09, \\quad e_2^2 = (0.1)^2 = 0.01, \\quad e_3^2 = (0.9)^2 = 0.81'
+            },
+            {
+              step: 'Step 4: Aggregate SSE and MSE',
+              heading: 'Sum squared errors and divide by $N=3$ to obtain Mean Squared Error',
+              latex: '\\text{SSE} = 0.09 + 0.01 + 0.81 = 0.91, \\quad \\text{MSE} = \\frac{0.91}{3} \\approx 0.3033'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Force a Linear Hypothesis onto Circular Data',
+          setup: 'Switch the Dataset dropdown from "Linear Trend" to "Circular Pattern".',
+          whatBreaks: 'The straight line cuts through the center of the ring, yielding poor $R^2 \\le 0$ and high residuals across all points.',
+          whyItBreaks: 'A linear model enforces an inductive bias of planarity and monotonicity ($y = wx + b$), whereas a circle is non-linear and not even a function (multiple $y$ values exist for a single $x$).'
+        },
+        {
+          title: 'Zero-Slope Degeneracy (Constant Mean Predictor)',
+          setup: 'Drag the Slope slider ($w$) to exactly 0.0 and Intercept ($b$) to 0.3.',
+          whatBreaks: 'The model degenerates into a flat horizontal line $\\hat{y} = b$, completely unresponsive to variations in input $x$.',
+          whyItBreaks: 'When $\\frac{\\partial \\hat{y}}{\\partial x} = w = 0$, the input feature $x$ is multiplied by zero, discarding all predictive signal and predicting the constant baseline $b = \\bar{y}$, yielding $R^2 = 0$.'
+        }
+      ],
+      code: {
+        filename: 'what_is_a_model.py',
+        snippet: `import numpy as np
+
+# 1. Define Model Parameters (Hypothesis: y_hat = w * x + b)
+class LinearModel:
+    def __init__(self, w: float = 1.2, b: float = 0.5):
+        self.w = w
+        self.b = b
+        
+    def predict(self, x: np.ndarray) -> np.ndarray:
+        return self.w * x + self.b
+        
+    def evaluate(self, x: np.ndarray, y: np.ndarray):
+        y_hat = self.predict(x)
+        residuals = y - y_hat
+        sse = np.sum(residuals ** 2)
+        mse = np.mean(residuals ** 2)
+        r2 = 1.0 - (sse / np.sum((y - np.mean(y)) ** 2))
+        return {"predictions": y_hat, "residuals": residuals, "mse": mse, "r2": r2}
+
+# 2. Trace on Fixed Sample Points
+if __name__ == "__main__":
+    X = np.array([1.0, 2.0, 3.0])
+    y = np.array([2.0, 3.0, 5.0])
+    
+    model = LinearModel(w=1.2, b=0.5)
+    metrics = model.evaluate(X, y)
+    
+    print("Predictions:", np.round(metrics["predictions"], 2))
+    print("Residuals:  ", np.round(metrics["residuals"], 2))
+    print(f"Mean Squared Error (MSE): {metrics['mse']:.4f}")
+    print(f"Coefficient of Det. (R²): {metrics['r2']:.4f}")`
+      },
+      complexity: [
+        {
+          stage: 'Forward Prediction (Inference)',
+          time: '$\\mathcal{O}(1)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Requires exactly one scalar multiplication and one addition: $\\hat{y} = w x + b$.'
+        },
+        {
+          stage: 'Dataset Loss Evaluation',
+          time: '$\\mathcal{O}(N)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Single pass over $N$ observations to accumulate prediction residuals and squared errors.'
+        }
+      ],
+      faq: [
+        {
+          q: 'What is the precise difference between a parameter and a hyperparameter?',
+          a: 'Parameters (such as weights $w$ and bias $b$) are learned directly from training data by the optimization algorithm. Hyperparameters (such as learning rate, polynomial degree, or batch size) are external configuration settings chosen prior to training that govern the learning process itself.'
+        },
+        {
+          q: 'Why can a model with zero error still perform terribly in real life?',
+          a: 'A model that achieves zero training error may have simply memorized the specific training examples (overfitting) rather than learning the underlying rule. When exposed to new, unseen test data, its predictions can fluctuate erratically.'
+        },
+        {
+          q: 'Can the Coefficient of Determination ($R^2$) ever be negative?',
+          a: 'Yes. $R^2 = 1 - \\frac{\\text{SSE}}{\\text{SST}}$. A baseline model predicting the sample mean $\\bar{y}$ has $R^2 = 0$. If a chosen slope and intercept produce predictions that are farther from the true points than the mean line is, SSE exceeds SST, yielding $R^2 < 0$.'
+        }
+      ],
+      related: [
+        {
+          id: 'loss-functions',
+          name: 'Loss Functions (MSE vs. MAE)',
+          badge: 'Next Step',
+          reason: 'Learn how different mathematical loss formulas quantify model error and handle anomalous outliers.'
+        },
+        {
+          id: 'linear-regression',
+          name: 'Linear Regression (Studio)',
+          badge: 'Studio Engine',
+          reason: 'Explore the full interactive 2D regression engine with ordinary least squares and gradient descent.'
+        },
+        {
+          id: 'gradient-descent',
+          name: 'Gradient Descent',
+          badge: 'Optimization',
+          reason: 'Discover how models automatically update their slope and intercept by stepping down the loss surface.'
+        }
+      ]
+    },
+
+    'loss-functions': {
+      id: 'loss-functions',
+      title: 'Loss Functions (MSE vs. MAE)',
+      category: 'Foundations',
+      difficulty: 'Beginner',
+      summary: 'A loss function converts prediction errors into a single scalar penalty to be minimized. The choice between Mean Squared Error ($L_2$ / MSE) and Mean Absolute Error ($L_1$ / MAE) fundamentally dictates a model\'s sensitivity to extreme outliers and the mathematical behavior of its optimization landscape.',
+      prerequisites: [
+        'Prediction Residuals ($e_i = y_i - \\hat{y}_i$)',
+        'Absolute Value Function ($|x|$)',
+        'Derivative of Quadratic vs. Linear Penalties'
+      ],
+      math: {
+        intro: 'Loss functions define the objective landscape that optimization algorithms navigate. Minimizing Mean Squared Error aligns the model with the conditional mean $\\mathbb{E}[Y|X]$, whereas minimizing Mean Absolute Error aligns it with the conditional median.',
+        equations: [
+          {
+            name: 'Mean Squared Error (L2 / Quadratic Loss)',
+            latex: 'L_{\\text{MSE}}(y, \\hat{y}) = \\frac{1}{N} \\sum_{i=1}^{N} (y_i - \\hat{y}_i)^2',
+            description: 'Squares each residual. Doubling the distance quadruples the penalty, forcing the model to prioritize fitting distant outliers.',
+            canvasConnection: 'The blue residual bars scaling quadratically in height and area when MSE is selected.'
+          },
+          {
+            name: 'Mean Absolute Error (L1 / Linear Loss)',
+            latex: 'L_{\\text{MAE}}(y, \\hat{y}) = \\frac{1}{N} \\sum_{i=1}^{N} |y_i - \\hat{y}_i|',
+            description: 'Takes absolute value of each residual. Penalties scale linearly, providing robust immunity against isolated data contamination.',
+            canvasConnection: 'The orange residual bars scaling with uniform linear proportionality when MAE is selected.'
+          },
+          {
+            name: 'Loss Gradient Dynamics',
+            latex: '\\frac{\\partial L_{\\text{MSE}}}{\\partial \\hat{y}_i} = -\\frac{2}{N}(y_i - \\hat{y}_i), \\quad \\frac{\\partial L_{\\text{MAE}}}{\\partial \\hat{y}_i} = -\\frac{1}{N}\\text{sign}(y_i - \\hat{y}_i)',
+            description: 'The MSE gradient scales proportionally with error size, whereas MAE produces a constant unit push $\\pm 1$ regardless of outlier distance.',
+            canvasConnection: 'The dynamic loss comparison bar charts showing MSE soaring exponentially as the outlier moves.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Outlier Sensitivity: MSE vs. MAE Calculation)',
+          description: 'Given 4 observed targets $y = [2, 3, 4, 10]$ containing 1 extreme outlier ($y_4 = 10$) and a baseline prediction $\\hat{y} = 3$, let us compute MSE vs. MAE.',
+          points: [
+            'y_1 = 2 (inlier)',
+            'y_2 = 3 (inlier)',
+            'y_3 = 4 (inlier)',
+            'y_4 = 10 (extreme outlier)'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Compute Individual Residuals',
+              heading: 'Calculate $e_i = y_i - \\hat{y}$ with baseline prediction $\\hat{y} = 3$',
+              latex: 'e_1 = 2 - 3 = -1, \\quad e_2 = 3 - 3 = 0, \\quad e_3 = 4 - 3 = +1, \\quad e_4 = 10 - 3 = +7'
+            },
+            {
+              step: 'Step 2: Compute Squared Residuals for MSE',
+              heading: 'Square residuals: notice how the outlier term $(+7)^2 = 49$ dominates',
+              latex: 'e_1^2 = (-1)^2 = 1, \\quad e_2^2 = 0^2 = 0, \\quad e_3^2 = 1^2 = 1, \\quad e_4^2 = 7^2 = 49'
+            },
+            {
+              step: 'Step 3: Calculate Mean Squared Error (MSE)',
+              heading: 'Sum squared terms and divide by $N=4$',
+              latex: 'L_{\\text{MSE}} = \\frac{1 + 0 + 1 + 49}{4} = \\frac{51}{4} = 12.75 \\quad (\\text{Outlier accounts for } \\frac{49}{51} \\approx 96.1\\% \\text{ of total loss!})'
+            },
+            {
+              step: 'Step 4: Calculate Mean Absolute Error (MAE)',
+              heading: 'Take absolute values $|e_i|$ and compute the average',
+              latex: '|e| = [1, 0, 1, 7] \\implies L_{\\text{MAE}} = \\frac{1 + 0 + 1 + 7}{4} = \\frac{9}{4} = 2.25 \\quad (\\text{Outlier contributes } \\frac{7}{9} \\approx 77.8\\%)'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Extreme Outlier Drag (MSE Explosion)',
+          setup: 'Drag the Outlier Y Position slider from 1.8 to 10.0.',
+          whatBreaks: 'Under MSE, total loss spikes parabolically from ~1.2 to over 25.0, forcing any optimal fitted line to swivel heavily toward the outlier.',
+          whyItBreaks: 'Quadratic penalization $(10 - \\hat{y})^2$ squares the distance. MSE corresponds to maximum likelihood estimation under a Gaussian noise assumption, which assigns negligible probability to heavy-tailed outliers.'
+        },
+        {
+          title: 'Zero Gradient Discontinuity under MAE',
+          setup: 'Adjust predictions so they land exactly on target data points ($y_i = \\hat{y}_i$).',
+          whatBreaks: 'Standard gradient descent solvers oscillate back and forth across the optimum without settling into exact zero.',
+          whyItBreaks: 'The derivative of $|x|$ is discontinuous at $x = 0$ (jumping abruptly from $-1$ to $+1$). Optimizing MAE requires subgradient methods or smooth approximations like Huber Loss.'
+        }
+      ],
+      code: {
+        filename: 'loss_functions.py',
+        snippet: `import numpy as np
+
+def compute_losses(y_true: np.ndarray, y_pred: np.ndarray):
+    residuals = y_true - y_pred
+    mse = np.mean(residuals ** 2)
+    mae = np.mean(np.abs(residuals))
+    rmse = np.sqrt(mse)
+    return {"residuals": residuals, "mse": mse, "mae": mae, "rmse": rmse}
+
+# Demonstrate Outlier Sensitivity
+if __name__ == "__main__":
+    y_normal = np.array([2.0, 3.0, 4.0, 3.5])
+    y_outlier = np.array([2.0, 3.0, 4.0, 10.0]) # 10.0 is an outlier
+    y_pred = np.full(4, 3.0)
+
+    clean_losses = compute_losses(y_normal, y_pred)
+    outlier_losses = compute_losses(y_outlier, y_pred)
+
+    print("--- Clean Dataset ---")
+    print(f"MSE: {clean_losses['mse']:.2f} | MAE: {clean_losses['mae']:.2f}")
+
+    print("\\n--- Dataset with Single Outlier ---")
+    print(f"MSE: {outlier_losses['mse']:.2f} (Exploded {outlier_losses['mse']/clean_losses['mse']:.1f}x)")
+    print(f"MAE: {outlier_losses['mae']:.2f} (Increased {outlier_losses['mae']/clean_losses['mae']:.1f}x)")`
+      },
+      complexity: [
+        {
+          stage: 'Loss Evaluation',
+          time: '$\\mathcal{O}(N)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Requires a single pass over $N$ observations to accumulate squared or absolute residuals.'
+        },
+        {
+          stage: 'Gradient Vector Computation',
+          time: '$\\mathcal{O}(N)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Element-wise subtraction and scaling for MSE; sign function evaluation for MAE.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why does minimizing MSE produce the mean while MAE produces the median?',
+          a: 'Taking the derivative of $\\sum (y_i - c)^2$ with respect to $c$ and setting to zero yields $\\sum -2(y_i - c) = 0 \\implies c = \\frac{1}{N}\\sum y_i$ (sample mean). Taking the subgradient of $\\sum |y_i - c|$ sets the number of points above $c$ equal to the number below $c$, which defines the sample median.'
+        },
+        {
+          q: 'What is Huber Loss and when should I use it?',
+          a: 'Huber loss is a hybrid that acts quadratically ($L_2$) for small errors $|e| \\le \\delta$ and linearly ($L_1$) for large errors $|e| > \\delta$. It provides both smooth differentiability at zero and robust resistance against severe outliers.'
+        },
+        {
+          q: 'Why can\'t we use Mean Absolute Error for training standard neural networks with OLS?',
+          a: 'MAE has a constant gradient magnitude of $\\pm 1$. Near the minimum, steps do not automatically shrink as they do with MSE, causing gradient descent to bounce across the minimum rather than smoothly converging.'
+        }
+      ],
+      related: [
+        {
+          id: 'what-is-a-model',
+          name: 'What Is a Model?',
+          badge: 'Prerequisite',
+          reason: 'Review the fundamentals of hypothesis functions, parameter weights, and residual errors.'
+        },
+        {
+          id: 'gradient-descent',
+          name: 'Gradient Descent',
+          badge: 'Optimization',
+          reason: 'See how loss derivatives steer parameter updates down 2D contour surfaces.'
+        },
+        {
+          id: 'linear-regression',
+          name: 'Linear Regression (Studio)',
+          badge: 'Studio Engine',
+          reason: 'Observe how ordinary least squares minimizes the sum of squared vertical residuals.'
+        }
+      ]
+    },
+
+    'gradient-descent': {
+      id: 'gradient-descent',
+      title: 'Gradient Descent',
+      category: 'Foundations',
+      difficulty: 'Intermediate',
+      summary: 'Gradient Descent is the universal first-order optimization engine of machine learning. By evaluating the analytical gradient vector $\\nabla J(\\theta)$—which points along the direction of steepest loss ascent—the algorithm iteratively updates parameter weights in the exact opposite direction, stepping downhill toward local or global loss minima.',
+      prerequisites: [
+        'Partial Derivatives ($\\frac{\\partial J}{\\partial w}, \\frac{\\partial J}{\\partial b}$)',
+        'Gradient Vector ($\\nabla J$)',
+        'Learning Rate / Step Size ($\\alpha$)'
+      ],
+      math: {
+        intro: 'On any continuously differentiable loss surface $J(\\theta)$, moving in the direction of the negative gradient $-\\nabla J(\\theta)$ guarantees a decrease in loss for an appropriately chosen learning rate $\\alpha > 0$.',
+        equations: [
+          {
+            name: 'Parameter Update Rule',
+            latex: '\\theta_{t+1} = \\theta_t - \\alpha \\nabla J(\\theta_t)',
+            description: 'Iteratively refines parameter vector $\\theta = [w, b]^T$ by subtracting the gradient scaled by step size $\\alpha$.',
+            canvasConnection: 'The trajectory path of dots stepping down the 2D contour bowl toward the global minimum.'
+          },
+          {
+            name: 'Quadratic Loss Surface',
+            latex: 'J(w, b) = c_1 (w - w^*)^2 + c_2 (b - b^*)^2',
+            description: 'Forms an elliptical valley centered at $(w^*, b^*)$. The eccentricity ratio $c_1/c_2$ defines the surface condition number.',
+            canvasConnection: 'The colored concentric elliptical level curves with the yellow star at $(w^*, b^*)$.'
+          },
+          {
+            name: 'Analytical Gradient Vector',
+            latex: '\\nabla J(w, b) = \\begin{bmatrix} 2 c_1 (w - w^*) \\\\ 2 c_2 (b - b^*) \\end{bmatrix}',
+            description: 'The gradient vector is strictly orthogonal (perpendicular) to the contour level curve at every point in parameter space.',
+            canvasConnection: 'The step direction taken by each segment, aiming inward toward the valley center.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (2-Step Gradient Descent Calculation on Quadratic Bowl)',
+          description: 'Given surface $J(w, b) = 1.0(w - 1.0)^2 + 2.0(b - 2.0)^2$ with global minimum at $(1.0, 2.0)$, learning rate $\\alpha = 0.2$, and initial point $(w_0, b_0) = (0.0, 0.0)$.',
+          points: [
+            'Initial: (w_0, b_0) = (0.0, 0.0)',
+            'Learning rate: \\alpha = 0.2',
+            'Minimum: (w^*, b^*) = (1.0, 2.0)'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Compute Initial Loss at (0.0, 0.0)',
+              heading: 'Evaluate cost function $J(0, 0)$',
+              latex: 'J(0, 0) = 1.0(0 - 1)^2 + 2.0(0 - 2)^2 = 1.0(1) + 2.0(4) = 1.0 + 8.0 = 9.0'
+            },
+            {
+              step: 'Step 2: Compute Gradient Vector at (0.0, 0.0)',
+              heading: 'Evaluate partial derivatives $\\frac{\\partial J}{\\partial w}$ and $\\frac{\\partial J}{\\partial b}$',
+              latex: '\\frac{\\partial J}{\\partial w} = 2(1.0)(0 - 1) = -2.0, \\quad \\frac{\\partial J}{\\partial b} = 2(2.0)(0 - 2) = -8.0 \\implies \\nabla J = \\begin{bmatrix} -2.0 \\\\ -8.0 \\end{bmatrix}'
+            },
+            {
+              step: 'Step 3: Perform Update 1 (Yielding $\\theta_1$)',
+              heading: 'Apply $\\theta_1 = \\theta_0 - \\alpha \\nabla J(\\theta_0)$ and evaluate new loss',
+              latex: 'w_1 = 0 - 0.2(-2.0) = 0.4, \\quad b_1 = 0 - 0.2(-8.0) = 1.6 \\implies J(0.4, 1.6) = 1.0(0.4 - 1)^2 + 2.0(1.6 - 2)^2 = 0.36 + 0.32 = 0.68'
+            },
+            {
+              step: 'Step 4: Perform Update 2 (Yielding $\\theta_2$)',
+              heading: 'Evaluate gradient at $(0.4, 1.6)$ and take second step',
+              latex: '\\nabla J(0.4, 1.6) = \\begin{bmatrix} 2(0.4 - 1) \\\\ 4(1.6 - 2) \\end{bmatrix} = \\begin{bmatrix} -1.2 \\\\ -1.6 \\end{bmatrix} \\implies w_2 = 0.4 - 0.2(-1.2) = 0.64, \\; b_2 = 1.6 - 0.2(-1.6) = 1.92'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Overshooting & Numerical Divergence',
+          setup: 'Increase the Learning Rate slider to $\\alpha \\ge 1.15$ with 20 iterations.',
+          whatBreaks: 'The trajectory path oscillates wildly across the canyon walls with expanding amplitude; loss grows exponentially to infinity (NaN).',
+          whyItBreaks: 'When learning rate exceeds $\\frac{2}{\\lambda_{\\max}}$ (where $\\lambda_{\\max}$ is the maximum eigenvalue of the Hessian matrix), the step overshoots the opposite valley slope farther than the starting distance, causing instability.'
+        },
+        {
+          title: 'Sluggish Stagnation via Tiny Step Size',
+          setup: 'Lower the Learning Rate slider to $\\alpha = 0.02$.',
+          whatBreaks: 'The trajectory moves at a crawl, covering less than 15% of the distance to the minimum after 20 iterations.',
+          whyItBreaks: 'Step displacement $\\Delta \\theta = -\\alpha \\nabla J$ is directly proportional to $\\alpha$. When $\\alpha$ is too small, gradients diminish near the floor, requiring thousands of redundant steps.'
+        }
+      ],
+      code: {
+        filename: 'gradient_descent.py',
+        snippet: `import numpy as np
+
+def run_gradient_descent(w_start=0.0, b_start=0.0, lr=0.2, iterations=15):
+    # Loss: J(w, b) = 1.0 * (w - 1.0)^2 + 2.0 * (b - 2.0)^2
+    w, b = w_start, b_start
+    history = []
+    
+    for i in range(iterations):
+        loss = 1.0 * (w - 1.0)**2 + 2.0 * (b - 2.0)**2
+        grad_w = 2.0 * 1.0 * (w - 1.0)
+        grad_b = 2.0 * 2.0 * (b - 2.0)
+        
+        history.append((w, b, loss))
+        w -= lr * grad_w
+        b -= lr * grad_b
+        
+    return history
+
+if __name__ == "__main__":
+    traj = run_gradient_descent(lr=0.2, iterations=6)
+    print("Iter |    w    |    b    |   Loss")
+    print("---------------------------------")
+    for i, (w, b, loss) in enumerate(traj):
+        print(f"{i:4d} | {w:7.4f} | {b:7.4f} | {loss:7.4f}")`
+      },
+      complexity: [
+        {
+          stage: 'Iteration Step',
+          time: '$\\mathcal{O}(D)$',
+          space: '$\\mathcal{O}(D)$',
+          notes: 'Element-wise vector subtraction and scaling across $D$ parameter dimensions.'
+        },
+        {
+          stage: 'Full Batch Gradient Evaluation',
+          time: '$\\mathcal{O}(N \\cdot D)$',
+          space: '$\\mathcal{O}(D)$',
+          notes: 'Requires computing and summing prediction errors across all $N$ data points.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why is the gradient vector perpendicular to the contour curves?',
+          a: 'A contour line represents points of constant loss ($J(\\theta) = C$). Moving along a contour line produces zero change in loss (directional derivative is 0). Because the directional derivative is the dot product $\\nabla J \\cdot u = 0$, the gradient must be perpendicular to the tangent of the contour.'
+        },
+        {
+          q: 'What is the difference between Batch, Stochastic (SGD), and Mini-Batch Gradient Descent?',
+          a: 'Batch Gradient Descent computes gradients using the entire dataset ($N$ points) per step. Stochastic Gradient Descent (SGD) computes gradients using 1 random point, making steps noisy but ultra-fast. Mini-Batch Gradient Descent strikes the ideal balance by using small batches (e.g., 32–256 points).'
+        },
+        {
+          q: 'Can standard Gradient Descent get trapped in local minima?',
+          a: 'For convex surfaces (like linear and logistic regression), all local minima are global minima. For non-convex deep neural networks, saddle points and plateaus are far more common hazards than true sub-optimal local minima.'
+        }
+      ],
+      related: [
+        {
+          id: 'optimizers',
+          name: 'Optimizers (SGD · Momentum · Adam)',
+          badge: 'Advanced Optimization',
+          reason: 'See how momentum and adaptive learning rates overcome narrow ravines and flat saddle points.'
+        },
+        {
+          id: 'loss-functions',
+          name: 'Loss Functions (MSE vs. MAE)',
+          badge: 'Prerequisite',
+          reason: 'Understand the error surfaces that gradient descent navigates.'
+        },
+        {
+          id: 'linear-regression',
+          name: 'Linear Regression (Studio)',
+          badge: 'Studio Engine',
+          reason: 'Watch gradient descent rotate and translate the regression line in real time.'
+        }
+      ]
+    },
+
+    'optimizers': {
+      id: 'optimizers',
+      title: 'Optimizers (SGD · Momentum · Adam)',
+      category: 'Foundations',
+      difficulty: 'Intermediate',
+      summary: 'Advanced optimizers enhance vanilla Gradient Descent with internal memory mechanisms. Momentum accelerates descent through high-curvature ravines using physical inertia; RMSProp scales step sizes inversely by running gradient magnitudes; and Adam (Adaptive Moment Estimation) unites both into the dominant optimizer for deep learning.',
+      prerequisites: [
+        'Gradient Descent ($\\theta \\leftarrow \\theta - \\alpha \\nabla J$)',
+        'Exponentially Weighted Moving Averages (EMA)',
+        'Ill-Conditioned Ravines & Saddle Points'
+      ],
+      math: {
+        intro: 'Standard SGD struggles on ill-conditioned surfaces where gradients along one axis are dramatically steeper than another. Modern optimizers maintain running first and second moment statistics to dampen oscillations and accelerate progress.',
+        equations: [
+          {
+            name: 'Momentum (Inertia Accumulation)',
+            latex: 'v_t = \\beta v_{t-1} + (1 - \\beta) g_t, \\quad \\theta_{t+1} = \\theta_t - \\alpha v_t',
+            description: 'Maintains velocity vector $v_t$ with friction factor $\\beta \\approx 0.9$. Cancels out oscillating vertical forces while compounding horizontal progress.',
+            canvasConnection: 'The orange trajectory slicing cleanly down the narrow ravine while vanilla SGD bounces.'
+          },
+          {
+            name: 'RMSProp (Root Mean Square Scaling)',
+            latex: 's_t = \\gamma s_{t-1} + (1 - \\gamma) g_t^2, \\quad \\theta_{t+1} = \\theta_t - \\frac{\\alpha}{\\sqrt{s_t} + \\epsilon} g_t',
+            description: 'Normalizes steps by running variance $s_t$, automatically shrinking steps in steep directions and amplifying steps in flat directions.',
+            canvasConnection: 'The green trajectory taking balanced diagonal steps across high-curvature contours.'
+          },
+          {
+            name: 'Adam (Adaptive Moment Estimation)',
+            latex: 'm_t = \\beta_1 m_{t-1} + (1 - \\beta_1) g_t, \\; v_t = \\beta_2 v_{t-1} + (1 - \\beta_2) g_t^2, \\; \\theta_{t+1} = \\theta_t - \\frac{\\alpha}{\\sqrt{\\hat{v}_t} + \\epsilon} \\hat{m}_t',
+            description: 'Combines 1st-moment velocity $m_t$ and 2nd-moment variance $v_t$ with bias-correction factors $\\hat{m}_t, \\hat{v}_t$.',
+            canvasConnection: 'The purple path racing smoothly to the global minimum on both ravine and saddle landscapes.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Momentum vs. Vanilla SGD Acceleration Calculation)',
+          description: 'Let us trace two consecutive steps with constant positive gradient $g_1 = g_2 = 4.0$, comparing Vanilla SGD against Momentum with $\\beta = 0.9$ and learning rate $\\alpha = 0.1$, starting at $\\theta_0 = 10.0$.',
+          points: [
+            'Initial: \\theta_0 = 10.0',
+            'Gradient: g_1 = 4.0, g_2 = 4.0',
+            'Learning rate: \\alpha = 0.1',
+            'Momentum: \\beta = 0.9, v_0 = 0'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Vanilla SGD Step 1 & Step 2',
+              heading: 'Compute updates with constant step size $\\Delta = \\alpha g = 0.4$',
+              latex: '\\theta_1^{\\text{SGD}} = 10.0 - 0.1(4.0) = 9.6, \\quad \\theta_2^{\\text{SGD}} = 9.6 - 0.1(4.0) = 9.2 \\quad (\\text{fixed displacement } \\Delta = 0.40)'
+            },
+            {
+              step: 'Step 2: Momentum Step 1 (Physics Update $v_t = \\beta v_{t-1} + g_t$)',
+              heading: 'Accumulate first velocity component and update parameter',
+              latex: 'v_1 = 0.9(0) + 4.0 = 4.0 \\implies \\theta_1^{\\text{Mom}} = 10.0 - 0.1(4.0) = 9.6'
+            },
+            {
+              step: 'Step 3: Momentum Step 2 (Velocity Acceleration)',
+              heading: 'Add second gradient to stored momentum: velocity compounds!',
+              latex: 'v_2 = 0.9(4.0) + 4.0 = 3.6 + 4.0 = 7.6 \\implies \\theta_2^{\\text{Mom}} = 9.6 - 0.1(7.6) = 9.6 - 0.76 = 8.84'
+            },
+            {
+              step: 'Step 4: Displacement Comparison',
+              heading: 'Compare forward progress made on step 2',
+              latex: '\\Delta_{\\text{SGD}} = 0.40, \\quad \\Delta_{\\text{Mom}} = 0.76 \\implies 1.9\\times \\text{ faster acceleration along consistent gradient direction!}'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Stall Vanilla SGD on Flat Saddle Point',
+          setup: 'Switch Surface dropdown from "Narrow Ravine" to "Saddle Point".',
+          whatBreaks: 'Vanilla SGD (blue) freezes completely at the flat zero-gradient saddle plateau; Momentum (orange) and Adam (purple) cruise right through.',
+          whyItBreaks: 'At a saddle point, $\\nabla J \\approx 0$, causing vanilla step $-\\alpha \\nabla J$ to vanish. Optimizers with momentum retain stored velocity $v_{t-1}$ from earlier slopes, propelling them past zero-gradient traps.'
+        },
+        {
+          title: 'Ravine Wall Oscillation under High Learning Rate',
+          setup: 'Select Narrow Ravine with Base LR set to 0.25.',
+          whatBreaks: 'Vanilla SGD bounces frantically between the steep vertical canyon walls without making forward progress down the horizontal valley.',
+          whyItBreaks: 'The vertical gradient is 20× steeper than the horizontal gradient. Without coordinate variance normalization (RMSProp/Adam), vertical updates dominate and induce transverse instability.'
+        }
+      ],
+      code: {
+        filename: 'optimizers.py',
+        snippet: `import numpy as np
+
+class OptimizerComparison:
+    def __init__(self, lr=0.1, beta1=0.9, beta2=0.999, eps=1e-8):
+        self.lr = lr
+        self.b1, self.b2 = beta1, beta2
+        self.eps = eps
+        
+    def step_sgd(self, theta, grad):
+        return theta - self.lr * grad
+        
+    def step_momentum(self, theta, grad, v):
+        v = self.b1 * v + grad
+        theta = theta - self.lr * v
+        return theta, v
+        
+    def step_adam(self, theta, grad, m, v, t):
+        m = self.b1 * m + (1.0 - self.b1) * grad
+        v = self.b2 * v + (1.0 - self.b2) * (grad ** 2)
+        m_hat = m / (1.0 - self.b1 ** t)
+        v_hat = v / (1.0 - self.b2 ** t)
+        theta = theta - self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
+        return theta, m, v
+
+if __name__ == "__main__":
+    opt = OptimizerComparison(lr=0.1)
+    theta_sgd = 10.0
+    theta_mom, v_mom = 10.0, 0.0
+    
+    # 2 steps with constant gradient = 4.0
+    for t in [1, 2]:
+        theta_sgd = opt.step_sgd(theta_sgd, 4.0)
+        theta_mom, v_mom = opt.step_momentum(theta_mom, 4.0, v_mom)
+        print(f"Step {t} -> SGD: {theta_sgd:.2f} | Momentum: {theta_mom:.2f}")`
+      },
+      complexity: [
+        {
+          stage: 'Vanilla SGD Step',
+          time: '$\\mathcal{O}(D)$',
+          space: '$\\mathcal{O}(0)$',
+          notes: 'No auxiliary state vectors required.'
+        },
+        {
+          stage: 'Momentum / RMSProp Step',
+          time: '$\\mathcal{O}(D)$',
+          space: '$\\mathcal{O}(D)$',
+          notes: 'Maintains 1 additional vector (velocity $v$ or squared gradient $s$).'
+        },
+        {
+          stage: 'Adam Step',
+          time: '$\\mathcal{O}(D)$',
+          space: '$\\mathcal{O}(2D)$',
+          notes: 'Maintains 2 auxiliary vectors (first moment $m$ and second moment $v$).'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why are bias correction factors $\\frac{1}{1 - \\beta^t}$ necessary in Adam?',
+          a: 'Because $m_0$ and $v_0$ are initialized to zero vectors, their exponentially moving averages are heavily biased toward zero in initial training iterations. Dividing by $1 - \\beta^t$ normalizes for this warm-up period; as $t \\to \\infty$, the term approaches $1$.'
+        },
+        {
+          q: 'Can Adam ever perform worse than SGD with Momentum?',
+          a: 'Yes. In computer vision tasks, standard SGD with Nesterov Momentum frequently achieves slightly superior test-set generalization compared to Adam, which can sometimes over-adapt to noisy individual coordinate gradients.'
+        },
+        {
+          q: 'What does the epsilon ($\\epsilon$) constant prevent in adaptive optimizers?',
+          a: 'The $\\epsilon$ term (typically $10^{-8}$) is added to the denominator $\\sqrt{v} + \\epsilon$ to prevent division by zero whenever a feature has zero gradient.'
+        }
+      ],
+      related: [
+        {
+          id: 'gradient-descent',
+          name: 'Gradient Descent',
+          badge: 'Prerequisite',
+          reason: 'Review the base mathematical formulation of gradient-directed parameter updates.'
+        },
+        {
+          id: 'neural-network',
+          name: 'Neural Network (MLP)',
+          badge: 'Application',
+          reason: 'See how modern deep networks rely on Adam to optimize millions of weights simultaneously.'
+        },
+        {
+          id: 'backpropagation',
+          name: 'Backpropagation',
+          badge: 'Next Step',
+          reason: 'Learn how analytical gradients are computed through deep computational graphs.'
+        }
+      ]
+    },
+
+    'overfitting-underfitting': {
+      id: 'overfitting-underfitting',
+      title: 'Overfitting & Underfitting',
+      category: 'Foundations',
+      difficulty: 'Beginner',
+      summary: 'The fundamental objective of machine learning is generalization—achieving high predictive performance on unseen data rather than merely memorizing the training instances. Underfitting occurs when a model lacks capacity to capture real trends (high bias); overfitting occurs when excessive complexity fits random noise (high variance), creating the classic U-shaped validation error curve.',
+      prerequisites: [
+        'Polynomial Degree ($d$)',
+        'Training vs. Validation Split',
+        'Generalization Gap ($L_{\\text{val}} - L_{\\text{train}}$)'
+      ],
+      math: {
+        intro: 'Model complexity controls the trade-off between bias and variance. As polynomial degree $d$ increases, empirical training error drops monotonically while validation error eventually explodes.',
+        equations: [
+          {
+            name: 'Polynomial Basis Hypothesis',
+            latex: '\\hat{y} = w_0 + w_1 x + w_2 x^2 + \\dots + w_d x^d = \\sum_{k=0}^{d} w_k x^k',
+            description: 'Expands a single 1D feature $x$ into $d$ polynomial powers, enabling linear regression to model arbitrary non-linear curves.',
+            canvasConnection: 'The orange fitted curve transforming from a rigid line ($d=1$) to high-frequency oscillations ($d=11$).'
+          },
+          {
+            name: 'Empirical Risk (Train vs. Validation Loss)',
+            latex: 'J_{\\text{train}} = \\frac{1}{N_{\\text{tr}}} \\sum_{i=1}^{N_{\\text{tr}}} (y_i - \\hat{y}_i)^2, \\quad J_{\\text{val}} = \\frac{1}{N_{\\text{val}}} \\sum_{j=1}^{N_{\\text{val}}} (y_j - \\hat{y}_j)^2',
+            description: 'Training loss measures fit to seen points; validation loss gauges true out-of-sample generalization.',
+            canvasConnection: 'The dual error chart showing blue (train) dropping toward 0 while red (validation) curves upward.'
+          },
+          {
+            name: 'Bias-Variance Error Decomposition',
+            latex: '\\mathbb{E}[(y - \\hat{y})^2] = \\text{Bias}^2(\\hat{y}) + \\text{Var}(\\hat{y}) + \\sigma^2',
+            description: 'Total expected test error equals squared bias (underfitting) plus variance (overfitting) plus irreducible noise $\\sigma^2$.',
+            canvasConnection: 'The Generalization Gap readout in the metrics panel below the canvas.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Comparing Underfitting Degree 1 vs. Balanced Degree 2 on Unseen Test Point)',
+          description: 'Suppose the true data-generating function is $y = x^2$. We have 3 training points $(0, 0.1)$, $(1, 0.9)$, $(2, 4.2)$ and 1 unseen validation point $(1.5, 2.25)$. Let us compare an underfitting linear model against an optimal quadratic model.',
+          points: [
+            'Train: (0, 0.1), (1, 0.9), (2, 4.2)',
+            'Validation: (1.5, 2.25) [Unseen]'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Evaluate Underfit Model (Degree 1: $\\hat{y} = 2.05x - 0.1$)',
+              heading: 'Compute training MSE and evaluate prediction at unseen validation point $x_{\\text{val}} = 1.5$',
+              latex: '\\text{Train MSE} \\approx 0.18, \\quad \\hat{y}_{\\text{val}} = 2.05(1.5) - 0.1 = 3.075 - 0.1 = 2.975'
+            },
+            {
+              step: 'Step 2: Model 1 Validation Squared Error (High Bias)',
+              heading: 'Calculate squared discrepancy on test point',
+              latex: 'e_{\\text{val}}^2 = (2.25 - 2.975)^2 = (-0.725)^2 \\approx 0.5256'
+            },
+            {
+              step: 'Step 3: Evaluate Balanced Model (Degree 2: $\\hat{y} = 1.05x^2 - 0.15x + 0.1$)',
+              heading: 'Compute training MSE and evaluate prediction at unseen validation point $x_{\\text{val}} = 1.5$',
+              latex: '\\text{Train MSE} \\approx 0.005, \\quad \\hat{y}_{\\text{val}} = 1.05(1.5)^2 - 0.15(1.5) + 0.1 = 2.3625 - 0.225 + 0.1 = 2.2375'
+            },
+            {
+              step: 'Step 4: Model 2 Validation Squared Error (Low Bias & Low Variance)',
+              heading: 'Calculate squared discrepancy on test point: notice the dramatic improvement',
+              latex: 'e_{\\text{val}}^2 = (2.25 - 2.2375)^2 = (0.0125)^2 \\approx 0.00016 \\quad (3200\\times \\text{ lower generalization error!})'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Runge Phenomenon Explosion (Degree-11 on 8 Noisy Points)',
+          setup: 'Click the Break It preset "Degree-11 on 8 Noisy Points".',
+          whatBreaks: 'The polynomial curve threads through almost every single training point ($J_{\\text{train}} \\to 0$), but explodes into violent vertical swings near the boundary edges; validation error spikes past 100+.',
+          whyItBreaks: 'High-degree equispaced polynomial interpolation is severely ill-conditioned (Runge\'s phenomenon). The Vandermonde matrix coefficients blow up, fitting transient high-frequency noise rather than the underlying pattern.'
+        },
+        {
+          title: 'Irreducible Noise Floor',
+          setup: 'Increase the Noise slider to 1.0 while searching for the optimal polynomial degree.',
+          whatBreaks: 'No model degree can reduce training or validation loss below $\\approx 1.0$.',
+          whyItBreaks: 'The term $\\sigma^2$ in the bias-variance decomposition represents inherent stochastic noise in the data measurement process. It is theoretically impossible for any model to predict random noise.'
+        }
+      ],
+      code: {
+        filename: 'overfitting_underfitting.py',
+        snippet: `import numpy as np
+
+def fit_and_evaluate_poly(x_train, y_train, x_val, y_val, degrees=range(1, 10)):
+    results = []
+    for d in degrees:
+        # Fit polynomial coefficients
+        coeffs = np.polyfit(x_train, y_train, deg=d)
+        poly = np.poly1d(coeffs)
+        
+        train_mse = np.mean((y_train - poly(x_train)) ** 2)
+        val_mse = np.mean((y_val - poly(x_val)) ** 2)
+        results.append((d, train_mse, val_mse))
+    return results
+
+if __name__ == "__main__":
+    np.random.seed(42)
+    x = np.linspace(-3, 3, 20)
+    y = np.sin(x) + np.random.normal(0, 0.2, len(x))
+    
+    # 70/30 Train/Val Split
+    x_tr, x_val = x[::2], x[1::2]
+    y_tr, y_val = y[::2], y[1::2]
+    
+    res = fit_and_evaluate_poly(x_tr, y_tr, x_val, y_val, degrees=[1, 3, 9])
+    print("Deg | Train MSE |  Val MSE  | Status")
+    print("---------------------------------------")
+    for d, tr, val in res:
+        status = "Underfit" if d==1 else ("Sweet Spot" if d==3 else "Overfit")
+        print(f"{d:3d} | {tr:9.4f} | {val:9.4f} | {status}")`
+      },
+      complexity: [
+        {
+          stage: 'Polynomial Basis Expansion',
+          time: '$\\mathcal{O}(N \\cdot d)$',
+          space: '$\\mathcal{O}(N \\cdot d)$',
+          notes: 'Generating powers $x^0, x^1, \\dots, x^d$ for $N$ observations.'
+        },
+        {
+          stage: 'Normal Equation Closed-Form Fit',
+          time: '$\\mathcal{O}(d^3 + N d^2)$',
+          space: '$\\mathcal{O}(d^2)$',
+          notes: 'Solving $(X^T X)^{-1} X^T y$ requires cubic operations in polynomial degree $d$.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why does training loss always decrease as model capacity increases?',
+          a: 'Higher-degree models contain all lower-degree models as subsets (setting $w_d = 0$ reproduces degree $d-1$). Therefore, optimization can always achieve equal or lower training error with more parameters.'
+        },
+        {
+          q: 'How do practitioners detect overfitting in production pipelines?',
+          a: 'By monitoring the generalization gap: $L_{\\text{val}} - L_{\\text{train}}$. The moment validation error begins rising while training error continues falling, overfitting has begun (early stopping trigger).'
+        },
+        {
+          q: 'What are the main remedies for overfitting without removing features?',
+          a: 'L2 Regularization (Ridge), L1 Regularization (Lasso), increasing training sample size, data augmentation, dropout in neural networks, and pruning or bagging in decision trees.'
+        }
+      ],
+      related: [
+        {
+          id: 'polynomial-regression',
+          name: 'Polynomial Regression (Basis Explorer)',
+          badge: 'Dedicated Explorer',
+          reason: 'Inspect feature expansion and extrapolation instability outside the training interval.'
+        },
+        {
+          id: 'bias-variance',
+          name: 'Bias–Variance Tradeoff',
+          badge: 'Theoretical Deep Dive',
+          reason: 'Resample 50 training sets to visualize the distribution of model curves.'
+        },
+        {
+          id: 'ridge-regression',
+          name: 'Ridge Regression (L2)',
+          badge: 'Regularization',
+          reason: 'Tame runaway polynomial coefficients using L2 circular penalty balls.'
+        }
+      ]
+    },
+
+    'polynomial-regression': {
+      id: 'polynomial-regression',
+      title: 'Polynomial Regression (Basis Explorer)',
+      category: 'Regression',
+      difficulty: 'Beginner',
+      summary: 'Polynomial regression extends linear models to capture non-linear relationships by mapping input features into higher-order powers $\\phi(x) = [1, x, x^2, \\dots, x^d]^T$. While this allows ordinary least squares to fit complex curvilinear contours, higher degrees quickly trigger catastrophic Runge oscillations and explosive extrapolation errors outside the observed data support.',
+      prerequisites: [
+        'Ordinary Least Squares (OLS)',
+        'Linear Regression ($y = wx + b$)',
+        'Polynomial Functions ($x^2, x^3, \\dots$)',
+        'Vandermonde Matrix Structure'
+      ],
+      math: {
+        intro: 'By transforming input coordinates via a polynomial basis $\\phi(x)$, a non-linear problem in input space becomes a linear regression in feature space. However, high-degree polynomial design matrices become notoriously ill-conditioned, leading to severe numerical instability and edge oscillations.',
+        equations: [
+          {
+            name: 'Polynomial Basis Expansion',
+            latex: '\\hat{y}(x) = w_0 + w_1 x + w_2 x^2 + \\dots + w_d x^d = \\sum_{j=0}^{d} w_j x^j = \\mathbf{w}^T \\boldsymbol{\\phi}(x)',
+            description: 'Maps a 1D scalar feature into a $(d+1)$-dimensional linear subspace. Fitting remains linear in parameters $\\mathbf{w}$ despite representing a curved function in $x$.',
+            canvasConnection: 'In "Basis Functions View", each individual monomial component ($x, x^2, x^3, \\dots$) is rendered separately, revealing how their sum constructs the overall curve.'
+          },
+          {
+            name: 'Vandermonde Design Matrix & Normal Equations',
+            latex: '\\mathbf{X} = \\begin{bmatrix} 1 & x_1 & x_1^2 & \\dots & x_1^d \\\\ 1 & x_2 & x_2^2 & \\dots & x_2^d \\\\ \\vdots & \\vdots & \\vdots & \\ddots & \\vdots \\\\ 1 & x_N & x_N^2 & \\dots & x_N^d \\end{bmatrix}, \\quad \\mathbf{w}^* = (\\mathbf{X}^T \\mathbf{X})^{-1} \\mathbf{X}^T \\mathbf{y}',
+            description: 'As degree $d$ increases, the columns of $\\mathbf{X}$ become highly collinear, causing condition number $\\kappa(\\mathbf{X}^T \\mathbf{X})$ to explode and magnifying small data noise into wild parameter swings.',
+            canvasConnection: 'Stepping Basis Degree from 1 up to 9 recomputes the closed-form normal equations live, sending polynomial curves into aggressive fluctuations.'
+          },
+          {
+            name: 'Extrapolation Error & Runge Phenomenon',
+            latex: '|e(x)| \\le \\frac{\\max_{\\xi} |f^{(d+1)}(\\xi)|}{(d+1)!} \\prod_{i=1}^{N} |x - x_i|, \\quad |e(x)| \\sim \\mathcal{O}(|x|^{d+1}) \\quad (\\text{for } |x| > x_{\\max})',
+            description: 'Interpolation error bounds depend on the nodal polynomial product. Outside the observed training domain $[x_{\\min}, x_{\\max}]$, the product diverges to infinity, making extrapolation hazardous.',
+            canvasConnection: 'The shaded red "Extrapolation Hazard" zones beyond $[-2.5, 2.5]$ show the fitted curve flying wildly away from true values as the viewing window widens.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Degree-2 Polynomial Fit on 3 Points)',
+          description: 'Let us fit a quadratic curve $\\hat{y} = w_0 + w_1 x + w_2 x^2$ to 3 data points: $(0, 1)$, $(1, 3)$, and $(2, 7)$ using the Vandermonde matrix and OLS normal equations.',
+          points: [
+            '(0, 1)',
+            '(1, 3)',
+            '(2, 7)'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Construct Vandermonde Design Matrix X and Target Vector y',
+              heading: 'Form polynomial features $\\phi(x) = [1, x, x^2]$ for each coordinate',
+              latex: '\\mathbf{X} = \\begin{bmatrix} 1 & 0 & 0^2 \\\\ 1 & 1 & 1^2 \\\\ 1 & 2 & 2^2 \\end{bmatrix} = \\begin{bmatrix} 1 & 0 & 0 \\\\ 1 & 1 & 1 \\\\ 1 & 2 & 4 \\end{bmatrix}, \\quad \\mathbf{y} = \\begin{bmatrix} 1 \\\\ 3 \\\\ 7 \\end{bmatrix}'
+            },
+            {
+              step: 'Step 2: Compute Gram Matrix X^T X and Moment Vector X^T y',
+              heading: 'Multiply transpose design matrix by X and y',
+              latex: '\\mathbf{X}^T \\mathbf{X} = \\begin{bmatrix} 3 & 3 & 5 \\\\ 3 & 5 & 9 \\\\ 5 & 9 & 17 \\end{bmatrix}, \\quad \\mathbf{X}^T \\mathbf{y} = \\begin{bmatrix} 1+3+7 \\\\ 0+3+14 \\\\ 0+3+28 \\end{bmatrix} = \\begin{bmatrix} 11 \\\\ 17 \\\\ 31 \\end{bmatrix}'
+            },
+            {
+              step: 'Step 3: Solve for Weights w = (X^T X)^(-1) X^T y',
+              heading: 'Invert the $3 \\times 3$ matrix and solve for coefficients',
+              latex: '(\\mathbf{X}^T \\mathbf{X})^{-1} = \\frac{1}{2} \\begin{bmatrix} 2 & -3 & 1 \\\\ -3 & 13/2 & -3 \\\\ 1 & -3 & 1 \\end{bmatrix} \\implies \\mathbf{w}^* = \\begin{bmatrix} 1 \\\\ 1 \\\\ 1 \\end{bmatrix} \\implies \\hat{y}(x) = 1 + x + x^2'
+            },
+            {
+              step: 'Step 4: Verify Residuals and Inspect Extrapolation at x = 4',
+              heading: 'Evaluate in-sample residuals and observe rapid out-of-sample growth',
+              latex: '\\hat{y}(0) = 1, \\; \\hat{y}(1) = 3, \\; \\hat{y}(2) = 7 \\implies \\text{SSE} = 0. \\quad \\text{At } x = 4: \\hat{y}(4) = 1 + 4 + 16 = 21'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Runge Phenomenon Explosion (Break It)',
+          tag: 'Break It',
+          setup: 'Click the "Break It" button (sets Degree = 9 on 12 training samples).',
+          whatBreaks: 'The polynomial fits training points cleanly in the center, but produces violent vertical ripples (swings exceeding $\\pm 15$) at the boundaries of the interval.',
+          whyItBreaks: 'Evenly spaced polynomial interpolation suffers from Runge\'s phenomenon: the Lebesgue constant grows exponentially with polynomial degree ($O(2^d)$), magnifying small point noise into massive edge oscillations.'
+        },
+        {
+          title: 'Hazardous Extrapolation Zone',
+          tag: 'Stress Test',
+          setup: 'Expand the Extrapolation Window slider from 3.0 to 5.0 on a Degree-5 curve.',
+          whatBreaks: 'Outside the training domain $[-2.5, 2.5]$, predictions deviate by hundreds of units from the true underlying trend.',
+          whyItBreaks: 'Polynomials have no concept of asymptotic plateauing or bounding; the highest degree term $x^d$ dominates all others as $|x| \\to \\infty$, rendering extrapolations invalid.'
+        }
+      ],
+      code: {
+        filename: 'polynomial_regression.py',
+        snippet: `import numpy as np
+
+def fit_polynomial(x: np.ndarray, y: np.ndarray, degree: int):
+    # Construct Vandermonde design matrix: [1, x, x^2, ..., x^d]
+    X_poly = np.vander(x, N=degree + 1, increasing=True)
+    # Solve normal equations via robust pseudo-inverse
+    weights, residuals, rank, s = np.linalg.lstsq(X_poly, y, rcond=None)
+    return weights
+
+def predict_polynomial(x_eval: np.ndarray, weights: np.ndarray):
+    degree = len(weights) - 1
+    X_eval = np.vander(x_eval, N=degree + 1, increasing=True)
+    return X_eval @ weights
+
+if __name__ == "__main__":
+    x_train = np.array([0.0, 1.0, 2.0])
+    y_train = np.array([1.0, 3.0, 7.0])
+    w = fit_polynomial(x_train, y_train, degree=2)
+    print("Fitted Weights [w0, w1, w2]:", np.round(w, 4))
+    
+    # Test interpolation vs extrapolation
+    x_test = np.array([1.5, 4.0])
+    y_pred = predict_polynomial(x_test, w)
+    print(f"Interpolation at x=1.5: {y_pred[0]:.2f}")
+    print(f"Extrapolation at x=4.0: {y_pred[1]:.2f}")`
+      },
+      complexity: [
+        {
+          stage: 'Vandermonde Matrix Construction',
+          time: '$\\mathcal{O}(N \\cdot d)$',
+          space: '$\\mathcal{O}(N \\cdot d)$',
+          notes: 'Generating powers $x^0, x^1, \\dots, x^d$ for each of $N$ data points.'
+        },
+        {
+          stage: 'Normal Equations Solve (X^T X)^(-1)',
+          time: '$\\mathcal{O}(N d^2 + d^3)$',
+          space: '$\\mathcal{O}(d^2)$',
+          notes: 'Matrix multiplication takes $O(N d^2)$; inverting the $(d+1) \\times (d+1)$ matrix takes $O(d^3)$.'
+        },
+        {
+          stage: 'Inference per Query Point',
+          time: '$\\mathcal{O}(d)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Evaluated efficiently using Horner\'s rule: $w_0 + x(w_1 + x(w_2 + \\dots))$.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Is polynomial regression a linear or non-linear model?',
+          a: 'Polynomial regression is strictly a linear model. Although the hypothesis function $\\hat{y}(x)$ is non-linear with respect to the input coordinate $x$, it is completely linear with respect to the learned parameters $\\mathbf{w}$. Therefore, it can still be solved using standard linear least squares methods.'
+        },
+        {
+          q: 'Why does the normal equation solver fail or warn at high degrees (e.g., $d \\ge 10$)?',
+          a: 'The columns of the Vandermonde matrix grow increasingly collinear as powers increase ($x^8 \\approx x^9$ for normalized inputs). The condition number $\\kappa(\\mathbf{X}^T \\mathbf{X})$ explodes exponentially, leading to catastrophic floating-point cancellation in standard matrix inversion.'
+        },
+        {
+          q: 'How can we prevent extreme polynomial oscillations without lowering degree?',
+          a: 'We can apply $L_2$ regularization (Ridge regression) to penalize large coefficient weights, or switch from the standard monomial basis $\\{1, x, x^2\\}$ to orthogonal polynomials (such as Chebyshev or Legendre polynomials) or cubic B-splines.'
+        }
+      ],
+      related: [
+        {
+          id: 'linear-regression',
+          name: 'Linear Regression',
+          badge: 'Foundations',
+          reason: 'Understand the base Ordinary Least Squares formulation before adding polynomial basis features.'
+        },
+        {
+          id: 'bias-variance',
+          name: 'Bias–Variance Tradeoff',
+          badge: 'Theoretical Deep Dive',
+          reason: 'Observe how increasing polynomial degree drives down bias while dramatically inflating model variance.'
+        },
+        {
+          id: 'ridge-regression',
+          name: 'Ridge Regression (L2)',
+          badge: 'Regularization',
+          reason: 'See how adding an L2 penalty tames large runaway polynomial coefficients.'
+        }
+      ]
+    },
+
+    'bias-variance': {
+      id: 'bias-variance',
+      title: 'Bias–Variance Tradeoff',
+      category: 'Regression',
+      difficulty: 'Intermediate',
+      summary: 'The bias–variance tradeoff is the foundational dilemma of supervised learning: a model\'s expected test error decomposes into irreducible error $\\sigma^2$, squared bias (underfitting error from overly simplistic assumptions), and variance (sensitivity to sample-to-sample fluctuations in the training set). Balancing complexity minimizes total generalization error.',
+      prerequisites: [
+        'Expected Value & Variance ($\\mathbb{E}, \\text{Var}$)',
+        'Overfitting & Underfitting',
+        'Mean Squared Error',
+        'Bootstrapping & Resampling'
+      ],
+      math: {
+        intro: 'For any fixed test point $x$, expected test error over all possible training datasets $\\mathcal{D}$ can be rigorously decomposed into three orthogonal components: irreducible environmental noise, systematic modeling bias, and dataset sampling variance.',
+        equations: [
+          {
+            name: 'Expected Prediction Error Decomposition',
+            latex: '\\mathbb{E}_{\\mathcal{D}, \\epsilon}\\left[(y - \\hat{f}(x; \\mathcal{D}))^2\\right] = \\text{Bias}[\\hat{f}(x)]^2 + \\text{Var}[\\hat{f}(x)] + \\sigma^2',
+            description: 'Proves that generalization error cannot be reduced below irreducible environmental noise $\\sigma^2$, and that reducing bias typically forces variance upward.',
+            canvasConnection: 'The live stacked metric bars display numerical estimates of Bias², Variance, Noise $\\sigma^2$, and Total Expected Error.'
+          },
+          {
+            name: 'Squared Bias Formulation',
+            latex: '\\text{Bias}[\\hat{f}(x)] = \\mathbb{E}_{\\mathcal{D}}[\\hat{f}(x; \\mathcal{D})] - f(x), \\quad \\text{Bias}^2 = \\frac{1}{M} \\sum_{i=1}^M \\left(\\bar{f}(x_i) - f(x_i)\\right)^2',
+            description: 'Quantifies the systematic error between the average model prediction across infinite random datasets $\\mathcal{D}$ and the true generative function $f(x)$.',
+            canvasConnection: 'The bold yellow curve represents $\\bar{f}(x) = \\frac{1}{R}\\sum_{r=1}^R \\hat{f}_r(x)$; its deviation from the dashed green true sine wave illustrates bias.'
+          },
+          {
+            name: 'Model Variance Formulation',
+            latex: '\\text{Var}[\\hat{f}(x)] = \\mathbb{E}_{\\mathcal{D}}\\left[\\left(\\hat{f}(x; \\mathcal{D}) - \\mathbb{E}_{\\mathcal{D}}[\\hat{f}(x; \\mathcal{D})]\\right)^2\\right] = \\frac{1}{R \\cdot M} \\sum_{r=1}^R \\sum_{i=1}^M \\left(\\hat{f}_r(x_i) - \\bar{f}(x_i)\\right)^2',
+            description: 'Measures how much predictions scatter across different training draws from the same underlying distribution.',
+            canvasConnection: 'The bundle of faint cyan curves showing the spread of 20 bootstrapped fits around their collective mean.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Bias–Variance Decomposition on 2 Datasets)',
+          description: 'Consider a true function $f(x) = 2.0$ at point $x_0 = 1$ with irreducible noise $\\sigma^2 = 0.50$. Two independent training sets yield two simple estimators: $\\hat{f}_1(x_0) = 1.0$ and $\\hat{f}_2(x_0) = 3.0$. Let us calculate expected prediction $\\bar{f}$, Bias², Variance, and Total Error.',
+          points: [
+            'f(x_0) = 2.0 (true target)',
+            '\\hat{f}_1(x_0) = 1.0 (dataset draw 1)',
+            '\\hat{f}_2(x_0) = 3.0 (dataset draw 2)',
+            '\\sigma^2 = 0.50 (irreducible noise)'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Compute Average Model Prediction f_bar(x_0)',
+              heading: 'Calculate expectation $\\mathbb{E}[\\hat{f}]$ across the two training draws',
+              latex: '\\bar{f}(x_0) = \\mathbb{E}[\\hat{f}] = \\frac{\\hat{f}_1 + \\hat{f}_2}{2} = \\frac{1.0 + 3.0}{2} = 2.00'
+            },
+            {
+              step: 'Step 2: Compute Systematic Bias and Bias Squared',
+              heading: 'Compare average prediction against true target $f(x_0) = 2.00$',
+              latex: '\\text{Bias}[\\hat{f}] = \\bar{f}(x_0) - f(x_0) = 2.00 - 2.00 = 0.00 \\implies \\text{Bias}^2 = 0.00'
+            },
+            {
+              step: 'Step 3: Compute Model Sampling Variance',
+              heading: 'Compute mean squared deviation of individual models from $\\bar{f}$',
+              latex: '\\text{Var}[\\hat{f}] = \\frac{(1.0 - 2.0)^2 + (3.0 - 2.0)^2}{2} = \\frac{(-1.0)^2 + (+1.0)^2}{2} = \\frac{1.0 + 1.0}{2} = 1.00'
+            },
+            {
+              step: 'Step 4: Compute Total Expected Test Error',
+              heading: 'Sum squared bias, variance, and irreducible environmental noise',
+              latex: '\\text{Expected Error} = \\text{Bias}^2 + \\text{Var} + \\sigma^2 = 0.00 + 1.00 + 0.50 = 1.50'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'High Complexity Variance Explosion (Break It)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (sets Model Degree = 8, Noise = 0.65, 30 Resampled Runs).',
+          whatBreaks: 'The bundle of 30 individual fit curves (faint cyan) fans out into a wild cloud across the canvas, driving Variance to > 1.8 while Bias² drops to near 0.',
+          whyItBreaks: 'High degree polynomial models have high capacity (flexibility). They eagerly contort to fit random Gaussian noise in each dataset draw, leading to enormous sampling variance.'
+        },
+        {
+          title: 'Rigid Underfitting (High Bias, Zero Variance)',
+          tag: 'Stress Test',
+          setup: 'Set Model Degree = 1 (linear fit) against the non-linear sine curve.',
+          whatBreaks: 'All bootstrapped fit lines collapse into nearly identical flat lines (Variance $\\approx 0.02$), but the systematic gap to the sine crests produces high Bias² ($\\approx 0.45$).',
+          whyItBreaks: 'A degree-1 line cannot curve. Even with infinite training runs, its average expectation $\\bar{f}(x)$ remains straight, permanently missing the underlying sine wave.'
+        }
+      ],
+      code: {
+        filename: 'bias_variance_decomposition.py',
+        snippet: `import numpy as np
+
+def decompose_bias_variance(f_true, degree=3, n_datasets=50, n_samples=25, noise_std=0.4):
+    x_eval = np.linspace(-2.5, 2.5, 100)
+    y_true = f_true(x_eval)
+    
+    predictions = np.zeros((n_datasets, len(x_eval)))
+    
+    # Train on R independent bootstrapped datasets
+    for r in range(n_datasets):
+        x_train = np.random.uniform(-2.5, 2.5, n_samples)
+        y_train = f_true(x_train) + np.random.normal(0, noise_std, n_samples)
+        
+        # Fit polynomial of chosen complexity
+        coeffs = np.polyfit(x_train, y_train, deg=degree)
+        predictions[r, :] = np.polyval(coeffs, x_eval)
+        
+    # Decompose into Bias^2, Variance, and Irreducible Noise
+    f_bar = np.mean(predictions, axis=0)
+    bias_sq = np.mean((f_bar - y_true) ** 2)
+    variance = np.mean(np.var(predictions, axis=0))
+    noise = noise_std ** 2
+    total_error = bias_sq + variance + noise
+    
+    return {"bias_sq": bias_sq, "variance": variance, "noise": noise, "total": total_error}
+
+if __name__ == "__main__":
+    f_true = lambda x: np.sin(x * 1.5)
+    for deg in [1, 3, 7]:
+        res = decompose_bias_variance(f_true, degree=deg)
+        print(f"Degree {deg} -> Bias^2: {res['bias_sq']:.4f} | Var: {res['variance']:.4f} | Total: {res['total']:.4f}")`
+      },
+      complexity: [
+        {
+          stage: 'Resampled Simulation (R runs)',
+          time: '$\\mathcal{O}(R \\cdot (N d^2 + d^3))$',
+          space: '$\\mathcal{O}(R \\cdot N)$',
+          notes: 'Fitting $R$ independent polynomial models on resampled dataset draws.'
+        },
+        {
+          stage: 'Pointwise Decomposition',
+          time: '$\\mathcal{O}(R \\cdot M)$',
+          space: '$\\mathcal{O}(M)$',
+          notes: 'Evaluating $R$ model predictions across $M$ evaluation grid points to compute $\\bar{f}(x)$.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why can we never reduce expected test error below irreducible noise $\\sigma^2$?',
+          a: 'Irreducible noise $\\sigma^2 = \\text{Var}[\\epsilon]$ represents inherent stochasticity, unobserved latent variables, or measurement error in the true data-generating process $y = f(x) + \\epsilon$. Even a perfect model with $f(x) = \\hat{f}(x)$ will still suffer variance $\\sigma^2$ on real-world labels.'
+        },
+        {
+          q: 'How do ensemble methods like Random Forests manipulate the tradeoff?',
+          a: 'Random Forests train deeply grown, unpruned decision trees (which individually have very low bias but high variance) and average their predictions. Because the trees are decorrelated via feature subsampling and bagging, averaging reduces variance by a factor of roughly $1/K$ without increasing bias.'
+        },
+        {
+          q: 'Does collecting more training data reduce bias or variance?',
+          a: 'Adding more training observations reduces variance by providing a more representative sample of the true distribution, causing individual models to converge toward $\\bar{f}(x)$. However, more data cannot fix high bias if the model class itself is fundamentally too rigid.'
+        }
+      ],
+      related: [
+        {
+          id: 'overfitting-underfitting',
+          name: 'Overfitting & Underfitting',
+          badge: 'Foundations',
+          reason: 'Learn the foundational definitions of generalization error and empirical train vs. val gaps.'
+        },
+        {
+          id: 'polynomial-regression',
+          name: 'Polynomial Regression',
+          badge: 'Basis Explorer',
+          reason: 'Inspect how basis degree directly controls model capacity and Runge edge oscillation.'
+        },
+        {
+          id: 'ridge-regression',
+          name: 'Ridge Regression (L2)',
+          badge: 'Regularization',
+          reason: 'Tame sampling variance by introducing an L2 constraint ball that trades slight bias for stability.'
+        }
+      ]
+    },
+
+    'ridge-regression': {
+      id: 'ridge-regression',
+      title: 'Ridge Regression (L2)',
+      category: 'Regression',
+      difficulty: 'Intermediate',
+      summary: 'Ridge regression (Tikhonov regularization) adds an $L_2$ norm penalty $\\lambda \\sum w_j^2$ to the ordinary least squares objective. Geometrically, it constrains the optimal parameter vector to lie within an $L_2$ hypersphere (circular disk in 2D), smoothly shrinking weights toward zero, stabilizing ill-conditioned matrices, and reducing sampling variance at the cost of slight bias.',
+      prerequisites: [
+        'Ordinary Least Squares (OLS)',
+        'Euclidean Norm ($L_2 = \\|\\mathbf{w}\\|_2$)',
+        'Lagrange Multipliers & Duality',
+        'Matrix Inversion & Eigenvalues'
+      ],
+      math: {
+        intro: 'When features are collinear or sample size is small, OLS estimators suffer from massive variance. Ridge regression introduces a spherical quadratic penalty on weight magnitudes that guarantees unique, well-conditioned solutions.',
+        equations: [
+          {
+            name: 'Ridge Objective Function (L2 Penalty)',
+            latex: 'J_{\\text{Ridge}}(\\mathbf{w}) = \\frac{1}{2N} \\|\\mathbf{y} - \\mathbf{X}\\mathbf{w}\\|^2_2 + \\frac{\\lambda}{2} \\|\\mathbf{w}\\|^2_2 = \\text{RSS}(\\mathbf{w}) + \\frac{\\lambda}{2} \\sum_{j=1}^{D} w_j^2',
+            description: 'Penalizes large weight magnitudes. The hyperparameter $\\lambda \\ge 0$ controls the trade-off between fitting training data (RSS) and keeping coefficient norm small.',
+            canvasConnection: 'The green circular constraint ball centered at the origin, with radius dictated by regularization budget $t(\\lambda)$.'
+          },
+          {
+            name: 'Closed-Form Analytic Solution',
+            latex: '\\mathbf{w}^*_{\\text{Ridge}} = (\\mathbf{X}^T \\mathbf{X} + \\lambda \\mathbf{I})^{-1} \\mathbf{X}^T \\mathbf{y}',
+            description: 'Adding $\\lambda \\mathbf{I}$ shifts all eigenvalues of $\\mathbf{X}^T \\mathbf{X}$ by $+\\lambda$, guaranteeing strict positive definiteness and invertible conditioning even when $D > N$ or features are collinear.',
+            canvasConnection: 'As $\\lambda$ increases, the white optimal dot slides continuously along the shrinkage path toward the origin $(0, 0)$.'
+          },
+          {
+            name: 'Singular Value Shrinkage & Spectral Truncation',
+            latex: 'w_j^{\\text{Ridge}} = \\frac{\\sigma_j^2}{\\sigma_j^2 + \\lambda} w_j^{\\text{OLS}}, \\quad \\text{Shrinkage Factor} = \\frac{\\sigma_j^2}{\\sigma_j^2 + \\lambda} < 1',
+            description: 'Demonstrates that Ridge shrinks weights associated with small singular values (directions of low data variance / collinearity) much more aggressively than dominant eigenvectors.',
+            canvasConnection: 'Live metrics display OLS Norm vs. Ridge Norm and Shrinkage %, showing smooth continuous contraction.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Ridge Shrinkage with Collinear Features)',
+          description: 'Given 1D scalar regression with $X^T X = 4.0$ and $X^T y = 12.0$, OLS gives $w_{\\text{OLS}} = 12/4 = 3.00$. Let us compute Ridge weights for $\\lambda = 0, 2, 8, 20$.',
+          points: [
+            'X^T X = 4.0',
+            'X^T y = 12.0',
+            'w_{\\text{OLS}} = 3.00',
+            '\\lambda \\in \\{0, 2, 8, 20\\}'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Write Closed-Form Estimator Formula',
+              heading: 'Express regularized weight as a function of penalty $\\lambda$',
+              latex: 'w^*(\\lambda) = (X^T X + \\lambda)^{-1} X^T y = \\frac{12.0}{4.0 + \\lambda}'
+            },
+            {
+              step: 'Step 2: Calculate Ridge Weight for lambda = 2.0',
+              heading: 'Evaluate weight and shrinkage ratio for mild regularization',
+              latex: 'w^*(2.0) = \\frac{12.0}{4.0 + 2.0} = \\frac{12.0}{6.0} = 2.00 \\quad (\\text{Shrinkage: } \\frac{2.00}{3.00} = 66.7\\%)'
+            },
+            {
+              step: 'Step 3: Calculate Ridge Weight for lambda = 8.0',
+              heading: 'Evaluate weight and shrinkage ratio for moderate regularization',
+              latex: 'w^*(8.0) = \\frac{12.0}{4.0 + 8.0} = \\frac{12.0}{12.0} = 1.00 \\quad (\\text{Shrinkage: } \\frac{1.00}{3.00} = 33.3\\%)'
+            },
+            {
+              step: 'Step 4: Calculate Ridge Weight for lambda = 20.0',
+              heading: 'Observe asymptotic shrinkage as $\\lambda$ grows large',
+              latex: 'w^*(20.0) = \\frac{12.0}{4.0 + 20.0} = \\frac{12.0}{24.0} = 0.50 \\quad (w^* \\to 0 \\text{ as } \\lambda \\to \\infty, \\text{ but never exactly zero!})'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Massive Over-Regularization (Bias Dominance)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (sets $\\lambda = 10.0$ and pulls OLS solution far from origin).',
+          whatBreaks: 'Weights shrink to near zero ($w_1, w_2 \\approx 0$), shrinking the model into an empty intercept predictor ($R^2 \\to 0$).',
+          whyItBreaks: 'As $\\lambda \\to \\infty$, the penalty term $\\frac{\\lambda}{2}\\|w\\|^2$ dominates the RSS loss entirely, forcing all weights to vanish and creating severe underfitting.'
+        },
+        {
+          title: 'Draggable OLS Tangency Exploration',
+          tag: 'Interactive Test',
+          setup: 'Drag the unconstrained OLS target dot around the parameter space.',
+          whatBreaks: 'The optimal Ridge solution rotates dynamically around the circular constraint boundary, always landing where the elliptical RSS contours kiss the circular ball.',
+          whyItBreaks: 'By Lagrange duality, the constrained optimum must satisfy $\\nabla \\text{RSS}(\\mathbf{w}) + \\lambda \\mathbf{w} = 0$, meaning the gradient of the loss is exactly normal to the circular constraint surface.'
+        }
+      ],
+      code: {
+        filename: 'ridge_regression.py',
+        snippet: `import numpy as np
+from sklearn.linear_model import Ridge
+
+def solve_ridge_explicit(X: np.ndarray, y: np.ndarray, alpha: float):
+    # Closed-form solution: w = (X^T X + alpha * I)^(-1) X^T y
+    N, D = X.shape
+    I = np.eye(D)
+    w_ridge = np.linalg.inv(X.T @ X + alpha * I) @ (X.T @ y)
+    return w_ridge
+
+if __name__ == "__main__":
+    np.random.seed(42)
+    # Collinear data: feature 2 is 0.99 * feature 1 + noise
+    x1 = np.random.randn(20)
+    x2 = 0.99 * x1 + np.random.randn(20) * 0.05
+    X = np.column_stack([x1, x2])
+    y = 3.0 * x1 + 2.0 * x2 + np.random.randn(20) * 0.1
+    
+    # Compare unregularized OLS vs Ridge
+    w_ols = solve_ridge_explicit(X, y, alpha=0.0)
+    w_ridge = solve_ridge_explicit(X, y, alpha=5.0)
+    
+    print("Unregularized OLS weights:", np.round(w_ols, 3))
+    print("Ridge regularized weights:", np.round(w_ridge, 3))
+    print(f"L2 Norm reduction: {np.linalg.norm(w_ols):.2f} -> {np.linalg.norm(w_ridge):.2f}")`
+      },
+      complexity: [
+        {
+          stage: 'Gram Matrix Product X^T X',
+          time: '$\\mathcal{O}(N D^2)$',
+          space: '$\\mathcal{O}(D^2)$',
+          notes: 'Standard inner products between $D$ features across $N$ rows.'
+        },
+        {
+          stage: 'Regularized Inversion (X^T X + lambda I)^(-1)',
+          time: '$\\mathcal{O}(D^3)$',
+          space: '$\\mathcal{O}(D^2)$',
+          notes: 'Strictly non-singular thanks to $+\\lambda \\mathbf{I}$; solved via Cholesky decomposition.'
+        },
+        {
+          stage: 'Inference per Sample',
+          time: '$\\mathcal{O}(D)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Standard dot product $\\mathbf{w}^T \\mathbf{x}$.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why doesn\'t Ridge regression ever set coefficients exactly to zero?',
+          a: 'Because the $L_2$ penalty ball is smooth and spherical. Its surface normal has non-zero components in every coordinate direction unless the optimum happens to sit exactly on an axis. The elliptical loss contours kiss the smooth circle at tangent points that almost always have non-zero coordinates.'
+        },
+        {
+          q: 'Why must features be standardized (mean 0, variance 1) before applying Ridge?',
+          a: 'The $L_2$ penalty treats all coefficients equally ($\\sum w_j^2$). If one feature is measured in millimeters and another in kilometers, their weight scales will differ by $10^6$, causing Ridge to unfairly over-penalize the small-scale feature.'
+        },
+        {
+          q: 'How is the regularization parameter lambda selected in real projects?',
+          a: 'Hyperparameter $\\lambda$ is chosen via $K$-fold cross-validation across a logarithmic grid (e.g. $10^{-4}$ to $10^4$). Scikit-learn\'s `RidgeCV` performs efficient generalized cross-validation using singular value decomposition shortcuts.'
+        }
+      ],
+      related: [
+        {
+          id: 'linear-regression',
+          name: 'Linear Regression (Studio)',
+          badge: 'Unregularized',
+          reason: 'See unconstrained Ordinary Least Squares before introducing the L2 penalty ball.'
+        },
+        {
+          id: 'lasso-regression',
+          name: 'Lasso Regression (L1)',
+          badge: 'Sparsity Alternative',
+          reason: 'Compare the circular constraint of Ridge with the cornered diamond of Lasso that zeroes out weights.'
+        },
+        {
+          id: 'elastic-net',
+          name: 'Elastic Net',
+          badge: 'Hybrid Penalty',
+          reason: 'Blend Ridge stability and Lasso feature selection into a single unified objective.'
+        }
+      ]
+    },
+
+    'lasso-regression': {
+      id: 'lasso-regression',
+      title: 'Lasso Regression (L1)',
+      category: 'Regression',
+      difficulty: 'Intermediate',
+      summary: 'Lasso (Least Absolute Shrinkage and Selection Operator) penalizes the $L_1$ norm of coefficients $\\lambda \\sum |w_j|$. Unlike the smooth circular ball of Ridge, the $L_1$ constraint forms a diamond polytope with sharp corners on the coordinate axes. When elliptical loss contours touch these pointy vertices, weights are pinned exactly to zero, achieving automated feature selection and sparse models.',
+      prerequisites: [
+        'Ridge Regression (L2)',
+        'L1 Norm / Manhattan Metric',
+        'Subgradient Calculus',
+        'Coordinate Descent Algorithm'
+      ],
+      math: {
+        intro: 'While Ridge shrinks weights smoothly, Lasso produces sparse solutions by setting irrelevant feature coefficients to absolute zero. Geometrically, this occurs because the $L_1$ ball has non-differentiable sharp cusps along the axes.',
+        equations: [
+          {
+            name: 'Lasso Objective Function (L1 Penalty)',
+            latex: 'J_{\\text{Lasso}}(\\mathbf{w}) = \\frac{1}{2N} \\|\\mathbf{y} - \\mathbf{X}\\mathbf{w}\\|^2_2 + \\lambda \\|\\mathbf{w}\\|_1 = \\text{RSS}(\\mathbf{w}) + \\lambda \\sum_{j=1}^{D} |w_j|',
+            description: 'The sum of absolute values introduces non-differentiable corners where $w_j = 0$, producing true model sparsity.',
+            canvasConnection: 'The green diamond constraint polytope ($\\{w : |w_1| + |w_2| \\le t\\}$) with sharp corners on the axes.'
+          },
+          {
+            name: 'Soft-Thresholding Operator',
+            latex: '\\mathcal{S}_{\\lambda}(z) = \\text{sign}(z) \\max(|z| - \\lambda, 0) = \\begin{cases} z - \\lambda & z > \\lambda \\\\ 0 & |z| \\le \\lambda \\\\ z + \\lambda & z < -\\lambda \\end{cases}',
+            description: 'For orthogonal design, the exact solution shifts each coordinate toward zero by $\\lambda$ and clips any value inside $[-\\lambda, \\lambda]$ to exact zero.',
+            canvasConnection: 'As $\\lambda$ grows, the optimal dot snaps cleanly onto the $w_1$ or $w_2$ axes, causing one coefficient to become exactly $0$.'
+          },
+          {
+            name: 'Subgradient Optimality Condition',
+            latex: '-\\mathbf{X}_j^T (\\mathbf{y} - \\mathbf{X}\\mathbf{w}) + \\lambda s_j = 0, \\quad s_j \\in \\partial |w_j| = \\begin{cases} \\{+1\\} & w_j > 0 \\\\ [-1, 1] & w_j = 0 \\\\ \\{-1\\} & w_j < 0 \\end{cases}',
+            description: 'Because the subdifferential of $|w_j|$ at zero is the full interval $[-1, 1]$, a whole range of gradients can satisfy the optimality equation at $w_j = 0$.',
+            canvasConnection: 'Live metric "Zero Coefficients (Sparsity)" increments from 0/2 to 1/2 or 2/2 when a corner is touched.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Lasso Soft-Thresholding on 2 Features)',
+          description: 'Let two orthogonal features have unregularized OLS weights $w_1^{\\text{OLS}} = 2.50$ and $w_2^{\\text{OLS}} = 0.80$. Let us compute Lasso weights using the soft-thresholding operator $\\mathcal{S}_{\\lambda}(w^{\\text{OLS}})$ for $\\lambda = 1.00$.',
+          points: [
+            'w_1^{\\text{OLS}} = 2.50',
+            'w_2^{\\text{OLS}} = 0.80',
+            '\\lambda = 1.00 (regularization threshold)'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Apply Soft-Thresholding to Feature 1',
+              heading: 'Evaluate $|w_1| = 2.50$ against threshold $\\lambda = 1.00$',
+              latex: '|w_1^{\\text{OLS}}| = 2.50 > 1.00 \\implies w_1^* = \\text{sign}(2.50)(2.50 - 1.00) = +1.50'
+            },
+            {
+              step: 'Step 2: Apply Soft-Thresholding to Feature 2',
+              heading: 'Evaluate $|w_2| = 0.80$ against threshold $\\lambda = 1.00$',
+              latex: '|w_2^{\\text{OLS}}| = 0.80 \\le 1.00 \\implies w_2^* = 0.00 \\quad (\\text{Value falls inside dead-zone } [-\\lambda, \\lambda]!)'
+            },
+            {
+              step: 'Step 3: Measure Sparsity and Feature Pruning',
+              heading: 'Observe automated feature selection in the active set',
+              latex: '\\text{Active Set} = \\{x_1\\}, \\quad w_2^* = 0.00 \\implies \\text{Feature } x_2 \\text{ is completely discarded!}'
+            },
+            {
+              step: 'Step 4: Compare with Ridge Shrinkage on Feature 2',
+              heading: 'Demonstrate contrast between dampening and true zeroing',
+              latex: 'w_2^{\\text{Ridge}} = \\frac{w_2^{\\text{OLS}}}{1 + \\lambda} = \\frac{0.80}{1 + 1} = 0.40 \\neq 0.00 \\quad (\\text{Ridge shrinks; Lasso eliminates!})'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Axis-Snapping Feature Pruning (Break It)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (sets $\\lambda = 1.4$).',
+          whatBreaks: 'The optimal coefficient dot snaps right onto the axis vertex $(w_1, 0)$, zeroing out $w_2$ completely.',
+          whyItBreaks: 'The diamond constraint has sharp vertices on the coordinate axes. The elliptical RSS contours are far more likely to make contact with a corner than with a flat facet.'
+        },
+        {
+          title: 'Collinear Feature Arbitrary Selection',
+          tag: 'Stress Test',
+          setup: 'Drag OLS target along the diagonal line $w_1 = w_2$.',
+          whatBreaks: 'Lasso arbitrarily picks one feature to keep while zeroing out the other, even though both carry identical predictive value.',
+          whyItBreaks: 'Under severe collinearity, the loss contours form long, narrow ellipses aligned diagonally. The minimum along the $L_1$ boundary snaps to one corner rather than distributing weight equally.'
+        }
+      ],
+      code: {
+        filename: 'lasso_regression.py',
+        snippet: `import numpy as np
+
+def soft_threshold(z: float, lam: float) -> float:
+    if z > lam:
+        return z - lam
+    elif z < -lam:
+        return z + lam
+    else:
+        return 0.0
+
+def coordinate_descent_lasso(X: np.ndarray, y: np.ndarray, lam: float, max_iter: int = 100):
+    N, D = X.shape
+    w = np.zeros(D)
+    
+    for _ in range(max_iter):
+        for j in range(D):
+            # Compute partial residual excluding feature j
+            r = y - X @ w + X[:, j] * w[j]
+            rho = X[:, j] @ r / N
+            z_j = np.sum(X[:, j] ** 2) / N
+            # Update coordinate via soft-thresholding
+            w[j] = soft_threshold(rho, lam) / z_j
+            
+    return w
+
+if __name__ == "__main__":
+    np.random.seed(42)
+    X = np.random.randn(50, 4)
+    # Only features 0 and 2 are truly predictive
+    y = 2.5 * X[:, 0] - 1.8 * X[:, 2] + np.random.randn(50) * 0.2
+    
+    w_sparse = coordinate_descent_lasso(X, y, lam=0.3)
+    print("Fitted Lasso Weights:", np.round(w_sparse, 3))
+    print(f"Features pruned to exact zero: {np.sum(w_sparse == 0)} / {len(w_sparse)}")`
+      },
+      complexity: [
+        {
+          stage: 'Coordinate Descent Sweep (per epoch)',
+          time: '$\\mathcal{O}(N \\cdot D)$',
+          space: '$\\mathcal{O}(N \\cdot D)$',
+          notes: 'Updating all $D$ coordinates takes $O(N D)$ operations using residual caching.'
+        },
+        {
+          stage: 'Full Convergence (K iterations)',
+          time: '$\\mathcal{O}(K \\cdot N \\cdot D)$',
+          space: '$\\mathcal{O}(D)$',
+          notes: 'Convergence is linear; warm restarts across $\\lambda$ paths dramatically speed up training.'
+        },
+        {
+          stage: 'Inference per Sample',
+          time: '$\\mathcal{O}(D_{\\text{active}})$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Requires computing dot products only over active non-zero features ($D_{\\text{active}} \\le D$).'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why does the L1 norm cause sparsity while L2 does not?',
+          a: 'The $L_1$ unit ball $\\{w : \\sum |w_j| \\le t\\}$ has sharp, non-differentiable corners where one or more coordinates equal zero. The expanding elliptical loss contours of the RSS objective almost always touch one of these sharp corners before touching a flat face, forcing coordinates to zero.'
+        },
+        {
+          q: 'Why can\'t we use standard gradient descent to train Lasso?',
+          a: 'The absolute value function $|w_j|$ has a non-differentiable kink at $w_j = 0$. Standard gradient descent cannot evaluate a gradient at zero. Instead, solvers use subgradient optimization, coordinate descent, or proximal gradient methods (ISTA / FISTA).'
+        },
+        {
+          q: 'What is Lasso\'s major limitation when features are highly correlated?',
+          a: 'If two or more features are strongly correlated, Lasso typically selects one arbitrary feature at random and zeros out the others, regardless of domain meaning. Elastic Net solves this by adding an $L_2$ grouping penalty.'
+        }
+      ],
+      related: [
+        {
+          id: 'ridge-regression',
+          name: 'Ridge Regression (L2)',
+          badge: 'Smooth Alternative',
+          reason: 'Compare the diamond polytope of Lasso with the circular constraint of Ridge.'
+        },
+        {
+          id: 'elastic-net',
+          name: 'Elastic Net',
+          badge: 'Hybrid Evolution',
+          reason: 'Combine Lasso feature selection with Ridge grouping stability for correlated data.'
+        },
+        {
+          id: 'linear-regression',
+          name: 'Linear Regression (Studio)',
+          badge: 'Unregularized',
+          reason: 'Inspect unconstrained regression with all features active simultaneously.'
+        }
+      ]
+    },
+
+    'elastic-net': {
+      id: 'elastic-net',
+      title: 'Elastic Net',
+      category: 'Regression',
+      difficulty: 'Advanced',
+      summary: 'Elastic Net linearly combines $L_1$ (Lasso) and $L_2$ (Ridge) penalties via parameter $\\alpha \\in [0, 1]$. While Lasso fails when features are highly correlated (arbitrarily selecting just one) or when $D > N$, Elastic Net overcomes both limitations: its strictly convex quadratic component retains correlated groups together (grouping effect), while its $L_1$ component preserves sparse feature selection.',
+      prerequisites: [
+        'Ridge Regression (L2)',
+        'Lasso Regression (L1)',
+        'Convex Optimization & Strong Convexity',
+        'Coordinate Descent'
+      ],
+      math: {
+        intro: 'Elastic Net resolves the shortcomings of pure Lasso under multicollinearity. By blending an $L_1$ penalty (for sparsity) with a strictly convex $L_2$ penalty (for grouping stability), Elastic Net creates a hybrid constraint geometry that provides the best of both worlds.',
+        equations: [
+          {
+            name: 'Elastic Net Objective Function',
+            latex: 'J_{\\text{EN}}(\\mathbf{w}) = \\frac{1}{2N} \\|\\mathbf{y} - \\mathbf{X}\\mathbf{w}\\|^2_2 + \\lambda \\left( \\alpha \\|\\mathbf{w}\\|_1 + \\frac{1 - \\alpha}{2} \\|\\mathbf{w}\\|^2_2 \\right)',
+            description: 'Hyperparameter $\\lambda \\ge 0$ controls overall penalty strength, while mixing parameter $\\alpha \\in [0, 1]$ transitions between pure Ridge ($\\alpha=0$) and pure Lasso ($\\alpha=1$).',
+            canvasConnection: 'The hybrid constraint ball morphs smoothly from a round circle ($\\alpha=0$) to a sharp diamond ($\\alpha=1$) with rounded corners for $\\alpha \\in (0, 1)$.'
+          },
+          {
+            name: 'Coordinate Descent Update & Double Shrinkage',
+            latex: '\\hat{w}_j = \\frac{\\mathcal{S}_{\\lambda \\alpha}\\left(\\frac{1}{N} \\sum_{i=1}^N x_{ij}(y_i - \\sum_{k \\ne j} x_{ik} w_k)\\right)}{\\frac{1}{N} \\sum_{i=1}^N x_{ij}^2 + \\lambda(1 - \\alpha)}',
+            description: 'Applies soft-thresholding (L1) in the numerator to generate exact zeros, followed by proportional scaling (L2) in the denominator to stabilize variance.',
+            canvasConnection: 'The optimal blue coordinate dot exhibits both corner-locking capability and smooth shrinkage behavior.'
+          },
+          {
+            name: 'Grouping Effect Bound',
+            latex: '|w_i^* - w_j^*| \\le \\frac{\\|\\mathbf{y}\\|_2 \\sqrt{2(1 - r)}}{\\lambda(1 - \\alpha)}, \\quad \\text{where } r = \\mathbf{x}_i^T \\mathbf{x}_j',
+            description: 'If two features are highly correlated ($r \\to 1$), the difference between their optimal weights approaches zero, forcing them into the model together.',
+            canvasConnection: 'Dragging the OLS dot keeps correlated coordinates balanced, unlike Lasso which collapses one to zero.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Elastic Net Coordinate Step with Double Shrinkage)',
+          description: 'Let feature $j$ have normalized variance $\\frac{1}{N}\\sum x_{ij}^2 = 1.0$, correlation projection $\\rho_j = 3.0$, penalty strength $\\lambda = 1.0$, and mixing ratio $\\alpha = 0.5$. Let us compute regularized weight $w_j^*$.',
+          points: [
+            '\\frac{1}{N}\\sum x_{ij}^2 = 1.0',
+            '\\rho_j = 3.0',
+            '\\lambda = 1.0',
+            '\\alpha = 0.5 (half L1, half L2)'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Compute Effective L1 Threshold tau_1 = lambda * alpha',
+              heading: 'Calculate L1 penalty component threshold',
+              latex: '\\tau_1 = \\lambda \\alpha = 1.0 \\times 0.5 = 0.50'
+            },
+            {
+              step: 'Step 2: Apply Soft-Thresholding to Correlation Projection rho_j',
+              heading: 'Evaluate numerator using L1 soft-thresholding operator',
+              latex: '\\mathcal{S}_{0.50}(3.0) = \\text{sign}(3.0)(|3.0| - 0.50) = +2.50'
+            },
+            {
+              step: 'Step 3: Compute Effective L2 Denominator D_2',
+              heading: 'Add L2 shrinkage term to feature variance',
+              latex: 'D_2 = 1.0 + \\lambda(1 - \\alpha) = 1.0 + 1.0(1 - 0.5) = 1.0 + 0.5 = 1.50'
+            },
+            {
+              step: 'Step 4: Calculate Final Elastic Net Weight w_j^*',
+              heading: 'Divide thresholded numerator by regularized denominator',
+              latex: 'w_j^* = \\frac{2.50}{1.50} = \\frac{5}{3} \\approx 1.67 \\quad (\\text{Lasso gives } 2.50; \\text{ Elastic Net adds L2 shrinkage to } 1.67)'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Pure Lasso Morph (alpha = 1.0)',
+          tag: 'Morph Test',
+          setup: 'Slide L1 Ratio $\\alpha$ all the way to 1.0.',
+          whatBreaks: 'The constraint boundary morphs into sharp diamond edges; the optimal solution instantly snaps to the axis vertex ($w_1, 0$), producing hard sparsity.',
+          whyItBreaks: 'When $\\alpha = 1.0$, the $L_2$ term disappears entirely, reducing Elastic Net directly to standard Lasso.'
+        },
+        {
+          title: 'Pure Ridge Morph (alpha = 0.0)',
+          tag: 'Morph Test',
+          setup: 'Slide L1 Ratio $\\alpha$ down to 0.0.',
+          whatBreaks: 'The diamond cusps round out completely into a circular disk; sparsity drops to $0/2$ as both coefficients remain non-zero.',
+          whyItBreaks: 'When $\\alpha = 0.0$, the $L_1$ penalty is eliminated, restoring rotational invariance and eliminating corner singular points.'
+        }
+      ],
+      code: {
+        filename: 'elastic_net.py',
+        snippet: `import numpy as np
+from sklearn.linear_model import ElasticNet
+
+def soft_threshold(z, lam):
+    return np.sign(z) * max(abs(z) - lam, 0.0)
+
+def fit_elastic_net_1d(rho: float, var_x: float, lam: float, alpha: float):
+    # Step 1: L1 soft-thresholding
+    l1_thresh = lam * alpha
+    num = soft_threshold(rho, l1_thresh)
+    # Step 2: L2 shrinkage scaling
+    denom = var_x + lam * (1.0 - alpha)
+    return num / denom
+
+if __name__ == "__main__":
+    rho, var_x = 3.0, 1.0
+    lam = 1.0
+    
+    # Compare Lasso (alpha=1), Ridge (alpha=0), and Elastic Net (alpha=0.5)
+    w_lasso = fit_elastic_net_1d(rho, var_x, lam, alpha=1.0)
+    w_ridge = fit_elastic_net_1d(rho, var_x, lam, alpha=0.0)
+    w_enet  = fit_elastic_net_1d(rho, var_x, lam, alpha=0.5)
+    
+    print(f"Lasso Weight (alpha=1.0):      {w_lasso:.3f}")
+    print(f"Elastic Net Weight (alpha=0.5): {w_enet:.3f}")
+    print(f"Ridge Weight (alpha=0.0):      {w_ridge:.3f}")`
+      },
+      complexity: [
+        {
+          stage: 'Coordinate Descent Sweep',
+          time: '$\\mathcal{O}(N \\cdot D)$',
+          space: '$\\mathcal{O}(N \\cdot D)$',
+          notes: 'Each sweep updates all $D$ coordinates with soft-thresholding and scaling.'
+        },
+        {
+          stage: 'Full Convergence Across Warm Path',
+          time: '$\\mathcal{O}(K \\cdot N \\cdot D)$',
+          space: '$\\mathcal{O}(D)$',
+          notes: 'Pathwise coordinate descent along a decreasing sequence of $\\lambda$ values.'
+        },
+        {
+          stage: 'Inference per Sample',
+          time: '$\\mathcal{O}(D_{\\text{active}})$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Evaluated only over non-zero active feature coefficients.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why is Elastic Net preferred over Lasso when features are collinear?',
+          a: 'When two features have correlation close to 1, Lasso arbitrarily selects one and discards the other. In biological or genomics applications (e.g., thousands of genes regulating one pathway), this drops critical correlated biomarkers. Elastic Net\'s strictly convex $L_2$ term forces correlated features to have equal weights, selecting the entire group together.'
+        },
+        {
+          q: 'What is the "double shrinkage" problem in naive Elastic Net?',
+          a: 'Naive Elastic Net applies shrinkage twice: first via the $L_1$ penalty (soft-thresholding) and again via the $L_2$ penalty (proportional division). This introduces unnecessary bias. Zou and Hastie corrected this by multiplying the naive coefficients by $(1 + \\lambda(1-\\alpha))$, yielding the Rescaled Elastic Net.'
+        },
+        {
+          q: 'Can Elastic Net select more features than the sample size $N$?',
+          a: 'Yes. Pure Lasso can select at most $N$ non-zero features before saturating, which is a major bottleneck when $D \\gg N$ (e.g., $D = 20,000$ genes on $N = 100$ patients). Because of its $L_2$ component, Elastic Net is not bounded by $N$ and can select all relevant features.'
+        }
+      ],
+      related: [
+        {
+          id: 'ridge-regression',
+          name: 'Ridge Regression (L2)',
+          badge: 'L2 Limit (alpha = 0)',
+          reason: 'Inspect the pure shrinkage limit without feature selection.'
+        },
+        {
+          id: 'lasso-regression',
+          name: 'Lasso Regression (L1)',
+          badge: 'L1 Limit (alpha = 1)',
+          reason: 'Inspect the pure sparse selection limit with sharp polytope corners.'
+        },
+        {
+          id: 'linear-regression',
+          name: 'Linear Regression (Studio)',
+          badge: 'Unregularized',
+          reason: 'See unconstrained Ordinary Least Squares before applying regularization.'
+        }
+      ]
+    },
+
+    'decision-boundaries': {
+      id: 'decision-boundaries',
+      title: 'Decision Boundaries (4-Way Arena)',
+      category: 'Classification',
+      difficulty: 'Intermediate',
+      summary: 'A decision boundary is the hypersurface where a classifier flips its class prediction. Different model architectures impose fundamentally different inductive biases onto the same data: Logistic Regression forms flat linear hyperplanes, KNN builds localized Voronoi step boundaries, RBF SVM carves smooth non-linear maximum-margin manifolds, and Decision Trees generate axis-aligned orthogonal rectangles.',
+      prerequisites: [
+        'Logistic Regression ($w^T x + b = 0$)',
+        'K-Nearest Neighbors & Euclidean Distance',
+        'Support Vector Machines & Margins',
+        'Decision Trees & Gini Impurity Splits'
+      ],
+      math: {
+        intro: 'A classifier partitions feature space $\\mathcal{X} \\subset \\mathbb{R}^D$ into decision regions $\\mathcal{R}_c = \\{\\mathbf{x} : \\hat{y}(\\mathbf{x}) = c\\}$. The geometry of the separating boundary $\\partial \\mathcal{R}$ reveals each algorithm\'s inductive bias and capacity to separate non-linear distributions like Two Moons, Concentric Rings, or XOR.',
+        equations: [
+          {
+            name: 'Linear Hyperplane Partition (Logistic Regression)',
+            latex: '\\mathcal{B}_{\\text{Linear}} = \\left\\{ \\mathbf{x} \\in \\mathbb{R}^D : \\mathbf{w}^T \\mathbf{x} + b = 0 \\right\\}, \\quad P(y=1|\\mathbf{x}) = \\sigma(\\mathbf{w}^T \\mathbf{x} + b)',
+            description: 'Divides space into two half-spaces with a straight flat hyperline. Cannot bend around non-convex or concentric data distributions without explicit feature engineering.',
+            canvasConnection: 'In the top-left arena quadrant, Logistic Regression draws a single continuous straight boundary cut across the data.'
+          },
+          {
+            name: 'Voronoi Tessellation & Majority Vote (K-Nearest Neighbors)',
+            latex: '\\mathcal{R}_i = \\left\\{ \\mathbf{x} : \\|\\mathbf{x} - \\mathbf{x}_i\\|_2 \\le \\|\\mathbf{x} - \\mathbf{x}_j\\|_2 \\; \\forall j \\ne i \\right\\}, \\quad \\hat{y}(\\mathbf{x}) = \\text{mode}\\left( \\{ y_j : \\mathbf{x}_j \\in \\mathcal{N}_K(\\mathbf{x}) \\} \\right)',
+            description: 'Forms piecewise-linear boundaries composed of hyperplanes equidistant between neighboring point pairs. Low K produces jagged Voronoi islands; high K smooths the boundary.',
+            canvasConnection: 'In the top-right quadrant, KNN creates island-like localized clusters and complex boundaries wrapping around local point neighborhoods.'
+          },
+          {
+            name: 'Reproducing Kernel Hilbert Space Manifold (RBF SVM)',
+            latex: '\\mathcal{B}_{\\text{RBF}} = \\left\\{ \\mathbf{x} : \\sum_{i=1}^N \\alpha_i y_i \\exp\\left(-\\gamma \\|\\mathbf{x} - \\mathbf{x}_i\\|^2\\right) + b = 0 \\right\\}',
+            description: 'Projects data into an infinite-dimensional Hilbert space where a linear hyper-plane corresponds to smooth, flexible Gaussian radial contours in input space.',
+            canvasConnection: 'In the bottom-left quadrant, RBF SVM effortlessly hugs the curved contours of Two Moons and wraps closed loops around Concentric Circles.'
+          },
+          {
+            name: 'Orthogonal Hyperplane Cascade (Decision Tree)',
+            latex: '\\mathcal{R}_m = \\bigcap_{j \\in \\text{Ancestors}(m)} \\left\\{ \\mathbf{x} : x_{f(j)} \\lessgtr \\theta_j \\right\\}, \\quad \\text{Gini} = 1 - \\sum_{k=1}^C p_k^2',
+            description: 'Partitions space exclusively using axis-aligned orthogonal cuts perpendicular to feature axes, creating characteristic staircase step boundaries.',
+            canvasConnection: 'In the bottom-right quadrant, Decision Tree partitions space into sharp rectangular blocks with staircase edges.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Classifying XOR Point Q(0.5, 0.8) Across 3 Models)',
+          description: 'Given 4 training points forming an XOR pattern: P1(1, 1)[Class 1], P2(-1, -1)[Class 1], P3(1, -1)[Class 0], P4(-1, 1)[Class 0], let us trace predictions for query point Q(0.5, 0.8) under a Linear model, 1-NN, and a Decision Tree.',
+          points: [
+            'P_1 = (1, 1) [Class 1]',
+            'P_2 = (-1, -1) [Class 1]',
+            'P_3 = (1, -1) [Class 0]',
+            'P_4 = (-1, 1) [Class 0]',
+            'Q = (0.5, 0.8) [Query]'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Linear Model Evaluation (w1 = 1, w2 = 1, b = 0)',
+              heading: 'Calculate linear decision score z = w1*x + w2*y + b',
+              latex: 'z = 1(0.5) + 1(0.8) + 0 = 1.30 > 0 \\implies \\hat{y}_{\\text{Linear}} = 1. \\quad (\\text{Note: XOR cannot be 100\\% separated linearly; max accuracy is 75\\%!})'
+            },
+            {
+              step: 'Step 2: 1-Nearest Neighbor (1-NN) Euclidean Distance',
+              heading: 'Compute squared Euclidean distance from query Q(0.5, 0.8) to P1',
+              latex: 'd^2(Q, P_1) = (0.5-1)^2 + (0.8-1)^2 = (-0.5)^2 + (-0.2)^2 = 0.25 + 0.04 = 0.29 \\; [\\text{Class 1}]'
+            },
+            {
+              step: 'Step 3: Compare Remaining Distances for 1-NN',
+              heading: 'Evaluate squared distances to P4, P3, and P2',
+              latex: 'd^2(Q, P_4) = 2.29 \\; [0], \\; d^2(Q, P_3) = 3.49 \\; [0], \\; d^2(Q, P_2) = 5.49 \\; [1] \\implies P_1 \\text{ is nearest} \\implies \\hat{y}_{\\text{1-NN}} = 1'
+            },
+            {
+              step: 'Step 4: Decision Tree Hierarchical Split',
+              heading: 'Trace axis-aligned splits: Root split at x <= 0, internal split at y <= 0',
+              latex: 'Q_x = 0.5 > 0 \\to \\text{Right branch}; \\; Q_y = 0.8 > 0 \\to \\text{Leaf node } P_1 \\implies \\hat{y}_{\\text{Tree}} = 1'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Concentric Circles Breakdown (Linear Model Failure)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (selects Concentric Circles with K=1 on 40 points).',
+          whatBreaks: 'Logistic Regression draws a straight line splitting the concentric circles in half, achieving only ~50% accuracy (no better than random guessing), while RBF SVM and KNN wrap the inner ring with > 95% accuracy.',
+          whyItBreaks: 'Concentric circles have identical class centroids: both the inner circle and outer ring have mean center at (0, 0). Any linear decision boundary passing through the center misclassifies half of both classes.'
+        },
+        {
+          title: 'XOR Diagonal Stall for Linear Classifiers',
+          tag: 'Stress Test',
+          setup: 'Switch Dataset dropdown to "XOR Quadrants".',
+          whatBreaks: 'Logistic Regression caps out at ~50-75% accuracy and cannot separate diagonal corners, whereas Decision Tree and RBF SVM separate all four quadrants with 100% accuracy.',
+          whyItBreaks: 'XOR is non-linearly separable in 2D space. A model must either support non-linear kernel transformations (RBF), local proximity lookups (KNN), or hierarchical conditional splits (Decision Tree) to isolate diagonal quadrants.'
+        }
+      ],
+      code: {
+        filename: 'decision_boundaries_arena.py',
+        snippet: `import numpy as np
+from sklearn.datasets import make_moons, make_circles
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier
+
+def compare_classifiers(X, y):
+    models = {
+        "Logistic Regression": LogisticRegression(),
+        "KNN (K=5)": KNeighborsClassifier(n_neighbors=5),
+        "SVM (RBF Kernel)": SVC(kernel='rbf', gamma=0.5),
+        "Decision Tree": DecisionTreeClassifier(max_depth=4)
+    }
+    
+    results = {}
+    for name, clf in models.items():
+        clf.fit(X, y)
+        acc = clf.score(X, y)
+        results[name] = acc
+    return results
+
+if __name__ == "__main__":
+    X_moons, y_moons = make_moons(n_samples=100, noise=0.15, random_state=42)
+    X_circ, y_circ = make_circles(n_samples=100, noise=0.08, factor=0.4, random_state=42)
+    
+    print("--- Two Moons Accuracies ---")
+    for name, acc in compare_classifiers(X_moons, y_moons).items():
+        print(f"{name:22s}: {acc*100:.1f}%")
+        
+    print("\\n--- Concentric Circles Accuracies ---")
+    for name, acc in compare_classifiers(X_circ, y_circ).items():
+        print(f"{name:22s}: {acc*100:.1f}%")`
+      },
+      complexity: [
+        {
+          stage: 'Logistic Regression (Linear)',
+          time: '$\\mathcal{O}(N \\cdot D \\cdot \\text{epochs})$',
+          space: '$\\mathcal{O}(D)$',
+          notes: 'Fastest training and inference; evaluates dot product $\\mathbf{w}^T \\mathbf{x}$.'
+        },
+        {
+          stage: 'K-Nearest Neighbors (KNN)',
+          time: '$\\mathcal{O}(0) \\text{ train}, \\; \\mathcal{O}(N \\cdot D) \\text{ query}$',
+          space: '$\\mathcal{O}(N \\cdot D)$',
+          notes: 'Lazy learner; stores all $N$ data points in memory.'
+        },
+        {
+          stage: 'Support Vector Machine (RBF)',
+          time: '$\\mathcal{O}(N^2 \\cdot D) \\text{ to } \\mathcal{O}(N^3)$',
+          space: '$\\mathcal{O}(N_{\\text{SV}} \\cdot D)$',
+          notes: 'Inference scales with number of support vectors $N_{\\text{SV}}$.'
+        },
+        {
+          stage: 'Decision Tree (Depth d)',
+          time: '$\\mathcal{O}(D \\cdot N \\log N)$',
+          space: '$\\mathcal{O}(\\text{nodes})$',
+          notes: 'Inference takes $O(d)$ simple threshold comparisons.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why does Logistic Regression produce a straight line while RBF SVM produces curved boundaries?',
+          a: 'Logistic Regression computes linear scores $z = \\mathbf{w}^T \\mathbf{x} + b$. The boundary $z = 0$ is strictly a linear hyper-plane. RBF SVM evaluates Gaussian similarity $K(\\mathbf{x}, \\mathbf{x}_i) = \\exp(-\\gamma \\|\\mathbf{x} - \\mathbf{x}_i\\|^2)$ against support vectors, curving the boundary around dense clusters in non-linear manifolds.'
+        },
+        {
+          q: 'Why is KNN called a "lazy learner" compared to Decision Trees and SVMs?',
+          a: 'KNN has no training loop (zero model parameters to optimize). It simply stores the training points in memory. All computational work is deferred to inference time, where it scans all stored points to compute Euclidean distances.'
+        },
+        {
+          q: 'How does Decision Tree depth affect boundary complexity?',
+          a: 'Each split in a decision tree adds an axis-aligned perpendicular cut. At depth 1 (a decision stump), it cuts space into 2 rectangles. As depth increases, these orthogonal splits combine into fine-grained staircase patterns that can wrap around complex non-linear shapes.'
+        }
+      ],
+      related: [
+        {
+          id: 'logistic-regression',
+          name: 'Logistic Regression (Studio)',
+          badge: 'Linear Engine',
+          reason: 'Explore the full interactive 2D logistic regression engine with sigmoid loss.'
+        },
+        {
+          id: 'kernel-trick',
+          name: 'The Kernel Trick',
+          badge: '3D Projection',
+          reason: 'Discover how concentric circles become linearly separable when lifted into 3D space.'
+        },
+        {
+          id: 'support-vector-machines',
+          name: 'Support Vector Machines',
+          badge: 'Studio Engine',
+          reason: 'Inspect maximum-margin hyperplanes and support vectors in the 2D studio.'
+        }
+      ]
+    },
+
+    'kernel-trick': {
+      id: 'kernel-trick',
+      title: 'The Kernel Trick (3D Projection)',
+      category: 'Classification',
+      difficulty: 'Advanced',
+      summary: 'The Kernel Trick enables linear algorithms to learn non-linear decision boundaries without ever computing coordinates in high-dimensional feature space. By projecting concentric, non-linearly separable 2D points into 3D via $\\phi(x, y) = [x, y, x^2 + y^2]^T$, points become 100% linearly separable by a flat 2D hyperplane. Mercer\'s theorem guarantees that evaluating the kernel function $K(\\mathbf{x}_i, \\mathbf{x}_j) = \\langle \\phi(\\mathbf{x}_i), \\phi(\\mathbf{x}_j) \\rangle$ computes high-dimensional inner products directly in the original input space.',
+      prerequisites: [
+        'Support Vector Machines (Max-Margin Hyperplane)',
+        'Inner Products & Hilbert Spaces ($\\langle \\mathbf{u}, \\mathbf{v} \\rangle$)',
+        'Non-Linear Separability in 2D',
+        'Mercer\'s Theorem & Kernel Gram Matrices'
+      ],
+      math: {
+        intro: 'When data points cannot be linearly separated in input space $\\mathcal{X} \\subset \\mathbb{R}^D$, we map them via a non-linear feature map $\\boldsymbol{\\phi}: \\mathcal{X} \\to \\mathcal{H}$ into a higher-dimensional Hilbert space $\\mathcal{H}$ where a linear separating hyperplane exists. The "Kernel Trick" evaluates the inner product $\\langle \\boldsymbol{\\phi}(\\mathbf{x}), \\boldsymbol{\\phi}(\\mathbf{z}) \\rangle = K(\\mathbf{x}, \\mathbf{z})$ directly using a kernel function without explicitly constructing $\\boldsymbol{\\phi}(\\mathbf{x})$.',
+        equations: [
+          {
+            name: 'Polynomial Kernel Feature Mapping (Parabolic Lift)',
+            latex: '\\boldsymbol{\\phi}(\\mathbf{x}) = \\left[ x_1, \\; x_2, \\; x_1^2 + x_2^2 \\right]^T, \\quad K_{\\text{poly}}(\\mathbf{x}, \\mathbf{z}) = (\\mathbf{x}^T \\mathbf{z} + c)^d = \\langle \\boldsymbol{\\phi}(\\mathbf{x}), \\boldsymbol{\\phi}(\\mathbf{z}) \\rangle',
+            description: 'Maps 2D coordinates into a 3D parabolic feature space. In our visualizer, the height coordinate $z = x^2 + y^2$ lifts the inner circle and outer ring to distinct elevations.',
+            canvasConnection: 'Sliding the "3D Lift" slider elevates points upward along the parabolic bowl, lifting the outer ring higher than the inner disc.'
+          },
+          {
+            name: 'Radial Basis Function (RBF / Gaussian Kernel)',
+            latex: 'K_{\\text{RBF}}(\\mathbf{x}, \\mathbf{z}) = \\exp\\left(-\\gamma \\|\\mathbf{x} - \\mathbf{z}\\|^2\\right) = \\sum_{k=0}^{\\infty} \\frac{(2\\gamma)^k}{k!} (\\mathbf{x}^T \\mathbf{z})^k \\exp\\left(-\\gamma \\|\\mathbf{x}\\|^2\\right) \\exp\\left(-\\gamma \\|\\mathbf{z}\\|^2\\right)',
+            description: 'The Taylor series expansion proves that the Gaussian RBF kernel corresponds to an infinite-dimensional feature map $\\boldsymbol{\\phi}(\\mathbf{x})$ into Hilbert space.',
+            canvasConnection: 'Switching to "RBF Lift" in the dropdown maps radial distances via $z = 1 - \\exp(-\\gamma r^2)$, forming a smooth plateau separating the rings.'
+          },
+          {
+            name: 'Linear Separability in Lifted Space & 2D Projection',
+            latex: 'f(\\mathbf{z}) = \\mathbf{w}^T \\boldsymbol{\\phi}(\\mathbf{x}) + b = 0 \\implies w_1 x + w_2 y + w_3 (x^2 + y^2) + b = 0 \\implies x^2 + y^2 = R^2',
+            description: 'A flat linear hyperplane $z = z_{\\text{cut}}$ in 3D projects down to a circle of radius $R = \\sqrt{z_{\\text{cut}}}$ in 2D input space, achieving non-linear separation with linear math.',
+            canvasConnection: 'The purple slicing hyperplane at height $z = z_{\\text{cut}}$ cuts horizontally between the blue inner cluster and orange outer ring.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Lifting Non-Separable Concentric Points into 3D)',
+          description: 'Given 2 concentric points in 2D: P1(0, 1) [Class 0, radius 1] and P2(0, 2) [Class 1, radius 2], let us apply the quadratic feature map $\\phi(x, y) = [x, y, x^2 + y^2]^T$ and construct a separating hyperplane in 3D.',
+          points: [
+            'P_1 = (0, 1) [Class 0, radius r_1 = 1]',
+            'P_2 = (0, 2) [Class 1, radius r_2 = 2]'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Prove 2D Linear Non-Separability',
+              heading: 'Verify that no 2D straight line w1*x + w2*y + b = 0 can separate concentric rings',
+              latex: '\\text{For concentric rings centered at the origin, the convex hull of Class 1 encloses Class 0} \\implies \\text{Linear separability is mathematically impossible in } \\mathbb{R}^2.'
+            },
+            {
+              step: 'Step 2: Compute 3D Lifted Coordinates via Feature Map',
+              heading: 'Apply mapping \\phi(x, y) = [x, y, x^2 + y^2]^T to each point',
+              latex: '\\mathbf{z}_1 = \\boldsymbol{\\phi}(0, 1) = [0, 1, 0^2 + 1^2]^T = [0, 1, 1]^T, \\quad \\mathbf{z}_2 = \\boldsymbol{\\phi}(0, 2) = [0, 2, 0^2 + 2^2]^T = [0, 2, 4]^T'
+            },
+            {
+              step: 'Step 3: Construct Linear Separating Hyperplane in 3D',
+              heading: 'Define horizontal slicing plane normal to z-axis: w = [0, 0, 1]^T, b = -2.5',
+              latex: 'f(\\mathbf{z}) = \\mathbf{w}^T \\mathbf{z} + b = z - 2.5 = 0. \\quad f(\\mathbf{z}_1) = 1 - 2.5 = -1.5 < 0 \\; [0], \\quad f(\\mathbf{z}_2) = 4 - 2.5 = +1.5 > 0 \\; [1]'
+            },
+            {
+              step: 'Step 4: Project 3D Hyperplane Back into 2D Space',
+              heading: 'Substitute z = x^2 + y^2 into hyperplane equation to find 2D decision boundary',
+              latex: 'x^2 + y^2 - 2.5 = 0 \\implies x^2 + y^2 = 2.5 \\implies r = \\sqrt{2.5} \\approx 1.58. \\quad (\\text{A flat plane in 3D becomes a circular boundary in 2D!})'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Collapse to 2D (Linear Separation Failure)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (collapses 3D Lift to 0 and aligns camera flat).',
+          whatBreaks: 'Points flatten down onto the 2D ground grid ($z=0$); the separating hyperplane collapses, and no straight line can separate the inner blue disc from the outer orange ring.',
+          whyItBreaks: 'Concentric rings require a non-linear closed-loop boundary. In flat 2D space, linear models cannot construct closed loops without higher-order basis expansions or kernel evaluations.'
+        },
+        {
+          title: 'Interactive 3D Camera Orbit Exploration',
+          tag: 'Interactive Orbit',
+          setup: 'Drag the canvas surface or adjust Azimuth and Pitch sliders.',
+          whatBreaks: 'Observing the 3D scene from different angles reveals the vertical gap between the inner blue cluster ($z \\approx 0.5$) and outer orange ring ($z \\approx 2.0$), showing the purple slicing plane cleanly dividing them with zero error.',
+          whyItBreaks: 'Perspective projection $P(x, y, z)$ projects 3D coordinates onto the 2D screen. Orbiting the camera demonstrates that separability is invariant to viewing orientation.'
+        }
+      ],
+      code: {
+        filename: 'kernel_trick_demo.py',
+        snippet: `import numpy as np
+from sklearn.datasets import make_circles
+from sklearn.svm import SVC
+
+def demonstrate_kernel_trick():
+    # 1. Generate concentric circles (non-linearly separable in 2D)
+    X, y = make_circles(n_samples=200, noise=0.08, factor=0.4, random_state=42)
+    
+    # 2. Linear SVM in original 2D space (Fails)
+    clf_linear_2d = SVC(kernel='linear')
+    clf_linear_2d.fit(X, y)
+    acc_2d = clf_linear_2d.score(X, y)
+    
+    # 3. Explicit 3D Lifting: phi(x, y) = [x, y, x^2 + y^2]
+    z = (X[:, 0]**2 + X[:, 1]**2).reshape(-1, 1)
+    X_3d = np.hstack([X, z])
+    
+    # 4. Linear SVM in 3D Lifted Space (Succeeds 100%!)
+    clf_linear_3d = SVC(kernel='linear')
+    clf_linear_3d.fit(X_3d, y)
+    acc_3d = clf_linear_3d.score(X_3d, y)
+    
+    # 5. Kernel Trick in 2D via RBF kernel (Succeeds without lifting!)
+    clf_rbf = SVC(kernel='rbf', gamma=0.5)
+    clf_rbf.fit(X, y)
+    acc_rbf = clf_rbf.score(X, y)
+    
+    print(f"2D Linear SVM Accuracy:    {acc_2d * 100:.1f}% (Fails)")
+    print(f"3D Lifted Linear SVM Acc:  {acc_3d * 100:.1f}% (Separates cleanly)")
+    print(f"2D RBF Kernel Trick Acc:   {acc_rbf * 100:.1f}% (Implicit high-D math)")
+
+if __name__ == "__main__":
+    demonstrate_kernel_trick()`
+      },
+      complexity: [
+        {
+          stage: 'Explicit Mapping to Dimension M',
+          time: '$\\mathcal{O}(N \\cdot M^2 + M^3)$',
+          space: '$\\mathcal{O}(N \\cdot M)$',
+          notes: 'Computationally prohibitive when $M$ is very large (e.g., $d \\ge 10$) or infinite.'
+        },
+        {
+          stage: 'Dual Kernel Trick (Gram Matrix K)',
+          time: '$\\mathcal{O}(N^2 \\cdot D) \\text{ to } \\mathcal{O}(N^3)$',
+          space: '$\\mathcal{O}(N^2)$',
+          notes: 'Scales with number of samples $N$, completely independent of feature space dimension $M$!'
+        },
+        {
+          stage: 'Inference per Query Sample',
+          time: '$\\mathcal{O}(N_{\\text{SV}} \\cdot D)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Requires computing kernel evaluations only against the support vectors.'
+        }
+      ],
+      faq: [
+        {
+          q: 'What is the precise difference between explicit feature mapping and the "kernel trick"?',
+          a: 'Explicit feature mapping transforms coordinates $\\mathbf{x} \\mapsto \\boldsymbol{\\phi}(\\mathbf{x})$ into a high-dimensional vector and solves standard linear models there. The kernel trick never computes or stores $\\boldsymbol{\\phi}(\\mathbf{x})$: it computes inner products $\\langle \\boldsymbol{\\phi}(\\mathbf{x}_i), \\boldsymbol{\\phi}(\\mathbf{x}_j) \\rangle$ directly using kernel function $K(\\mathbf{x}_i, \\mathbf{x}_j)$ in original input space.'
+        },
+        {
+          q: 'Why is the RBF kernel said to map data into an infinite-dimensional space?',
+          a: 'By Taylor series expansion, $\\exp(z) = \\sum_{k=0}^{\\infty} \\frac{z^k}{k!}$. The RBF kernel can be expanded into an infinite sum of polynomial power products. Hence, its underlying feature map $\\boldsymbol{\\phi}(\\mathbf{x})$ consists of infinitely many basis coordinates.'
+        },
+        {
+          q: 'Can the kernel trick cause overfitting?',
+          a: 'Yes. An RBF kernel with a very large $\\gamma$ parameter creates extremely narrow Gaussian peaks around each training sample. This allows the model to draw tiny circular decision boundaries around individual points, memorizing point noise rather than generalizing.'
+        }
+      ],
+      related: [
+        {
+          id: 'support-vector-machines',
+          name: 'Support Vector Machines (Studio)',
+          badge: 'Studio Engine',
+          reason: 'Inspect maximum-margin hyperplanes and support vectors in the interactive studio.'
+        },
+        {
+          id: 'decision-boundaries',
+          name: 'Decision Boundaries',
+          badge: '4-Way Arena',
+          reason: 'Compare how RBF SVM performs side-by-side against Logistic Regression, KNN, and Trees.'
+        },
+        {
+          id: 'polynomial-regression',
+          name: 'Polynomial Regression',
+          badge: 'Explicit Basis',
+          reason: 'See explicit feature expansion in 1D regression before applying implicit kernel tricks.'
+        }
+      ]
+    },
+
+    'bagging': {
+      id: 'bagging',
+      title: 'Bagging (Bootstrap Aggregating)',
+      category: 'Ensembles',
+      difficulty: 'Intermediate',
+      summary: 'Bootstrap Aggregating (Bagging) reduces the variance of unstable, high-capacity base estimators by training multiple independent models on resampled bootstrap draws of the training set with replacement. The collective predictions are aggregated by uniform voting (classification) or averaging (regression), smoothing jagged decision boundaries without increasing bias.',
+      prerequisites: [
+        'Decision Trees & Splitting',
+        'Bootstrapping with Replacement',
+        'Bias–Variance Decomposition',
+        'Variance Reduction via Averaging ($\\text{Var}(\\bar{X}) = \\sigma^2/M$)'
+      ],
+      math: {
+        intro: 'A single unpruned decision tree has low bias but notoriously high variance: small perturbations in the dataset cause radical changes in tree structure. Bagging exploits the law of large numbers: averaging $M$ independent estimators with variance $\\sigma^2$ and pairwise correlation $\\rho$ yields an ensemble variance of $\\rho \\sigma^2 + \\frac{1-\\rho}{M}\\sigma^2$.',
+        equations: [
+          {
+            name: 'Bootstrap Sample Draw & Out-of-Bag (OOB) Ratio',
+            latex: 'P(i \\in \\mathcal{D}_b) = 1 - \\left(1 - \\frac{1}{N}\\right)^N \\xrightarrow{N \\to \\infty} 1 - \\frac{1}{e} \\approx 63.2\\%, \\quad P(i \\notin \\mathcal{D}_b) \\approx 36.8\\%',
+            description: 'Drawing $N$ items with replacement from $N$ samples leaves roughly $36.8\\%$ unselected as Out-of-Bag (OOB) data, providing a free internal cross-validation set.',
+            canvasConnection: 'Each tree in the ensemble fits a different bootstrapped subset of the data points, giving each model a unique local view.'
+          },
+          {
+            name: 'Ensemble Aggregation & Averaged Class Probabilities',
+            latex: '\\hat{p}_{\\text{Bag}}(y=1|\\mathbf{x}) = \\frac{1}{M} \\sum_{m=1}^{M} p_m(y=1|\\mathbf{x}), \\quad \\hat{y}_{\\text{Bag}}(\\mathbf{x}) = \\mathbb{I}\\left( \\hat{p}_{\\text{Bag}} \\ge 0.5 \\right)',
+            description: 'Averages the probabilistic confidence scores across all $M$ trees, smoothing out sharp step-like cuts into soft, curved decision bands.',
+            canvasConnection: 'As the "Bootstrap Trees" slider increases from 1 to 21, the decision background shifts from rigid blocks to smooth, blended contours.'
+          },
+          {
+            name: 'Variance Reduction Upper Bound',
+            latex: '\\text{Var}\\left( \\frac{1}{M} \\sum_{m=1}^M \\hat{f}_m(\\mathbf{x}) \\right) = \\rho(\\mathbf{x}) \\sigma^2(\\mathbf{x}) + \\frac{1 - \\rho(\\mathbf{x})}{M} \\sigma^2(\\mathbf{x})',
+            description: 'Proves that as $M \\to \\infty$, the independent variance component vanishes, leaving only the covariance floor $\\rho \\sigma^2$.',
+            canvasConnection: 'Live metric "Variance Effect" transitions from "High Variance (Boxy)" at M=1 to "Smoothed (Averaged)" for M >= 5.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Bootstrap Sampling and Majority Vote on 4 Points)',
+          description: 'Given 4 training points: P1(1, 1)[1], P2(2, 1)[1], P3(1, 2)[0], P4(2, 2)[0], and query point Q(1.5, 1.2), let us draw 3 bootstrap replicates of size 4 and aggregate their predictions.',
+          points: [
+            'P_1 = (1, 1) [Class 1]',
+            'P_2 = (2, 1) [Class 1]',
+            'P_3 = (1, 2) [Class 0]',
+            'P_4 = (2, 2) [Class 0]',
+            'Q = (1.5, 1.2) [Query]'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Draw 3 Bootstrap Datasets with Replacement',
+              heading: 'Randomly resample 4 indices per replicate D_b',
+              latex: '\\mathcal{D}_1 = \\{P_1, P_1, P_2, P_3\\}, \\quad \\mathcal{D}_2 = \\{P_2, P_3, P_4, P_4\\}, \\quad \\mathcal{D}_3 = \\{P_1, P_2, P_2, P_4\\}'
+            },
+            {
+              step: 'Step 2: Fit Decision Stump on Replicate 1 (D_1)',
+              heading: 'D_1 has three Class 1 points and one Class 0 point. Best split at y <= 1.5',
+              latex: '\\text{Tree 1: if } y \\le 1.5 \\to \\text{Class 1}, \\text{ else Class 0}. \\quad Q_y = 1.2 \\le 1.5 \\implies \\hat{y}_1(Q) = 1'
+            },
+            {
+              step: 'Step 3: Fit Decision Stumps on Replicates 2 and 3',
+              heading: 'D_2 has one Class 1 and three Class 0; D_3 has three Class 1 and one Class 0',
+              latex: '\\text{Tree 2: if } y \\le 1.5 \\to \\text{Class 1}, \\text{ else Class 0} \\implies \\hat{y}_2(Q) = 1; \\quad \\text{Tree 3 predicts } \\hat{y}_3(Q) = 1'
+            },
+            {
+              step: 'Step 4: Aggregate Ensemble Prediction via Majority Vote',
+              heading: 'Combine individual votes: sum = 1 + 1 + 1 = 3',
+              latex: '\\hat{y}_{\\text{Bag}}(Q) = \\text{mode}(\\{1, 1, 1\\}) = 1 \\quad (\\text{Confidence: } 3/3 = 100\\%)'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Single Unstable Tree (High Variance Break It)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (sets M = 1 tree at depth 4 on noisy data).',
+          whatBreaks: 'The decision boundary develops jagged orthogonal fingers and isolated boxes that greedily memorize individual noise points.',
+          whyItBreaks: 'A single deep tree has no aggregation mechanism to cancel out random point fluctuations. Its variance is maximal ($\sigma^2$), leading to poor test generalization.'
+        },
+        {
+          title: 'Ensemble Boundary Smoothing at High M',
+          tag: 'Smoothing Test',
+          setup: 'Increase Bootstrap Trees M from 1 to 21 while keeping Depth at 3.',
+          whatBreaks: 'The jagged step cuts completely dissolve into a smooth, curvilinear probability gradient wrapping around Two Moons.',
+          whyItBreaks: 'Averaging 21 decorrelated bootstrap boundary cuts cancels out local boundary jitter, driving the sampling variance down toward the covariance floor $\rho \sigma^2$.'
+        }
+      ],
+      code: {
+        filename: 'bagging_ensemble.py',
+        snippet: `import numpy as np
+from sklearn.datasets import make_moons
+from sklearn.ensemble import BaggingClassifier
+from sklearn.tree import DecisionTreeClassifier
+
+def demonstrate_bagging():
+    X, y = make_moons(n_samples=200, noise=0.25, random_state=42)
+    
+    # Single unpruned decision tree (High Variance)
+    single_tree = DecisionTreeClassifier(max_depth=None, random_state=42)
+    single_tree.fit(X, y)
+    
+    # Bagging ensemble of 50 trees (Low Variance)
+    bagged_forest = BaggingClassifier(
+        estimator=DecisionTreeClassifier(max_depth=None),
+        n_estimators=50,
+        oob_score=True,
+        random_state=42
+    )
+    bagged_forest.fit(X, y)
+    
+    print(f"Single Tree Train Accuracy:  {single_tree.score(X, y)*100:.1f}%")
+    print(f"Bagging OOB Validation Score: {bagged_forest.oob_score_*100:.1f}% (Generalizes cleanly)")
+
+if __name__ == "__main__":
+    demonstrate_bagging()`
+      },
+      complexity: [
+        {
+          stage: 'Bootstrap Resampling (M times)',
+          time: '$\\mathcal{O}(M \\cdot N)$',
+          space: '$\\mathcal{O}(M \\cdot N)$',
+          notes: 'Generating $M$ datasets of size $N$ with replacement.'
+        },
+        {
+          stage: 'Ensemble Training (M trees)',
+          time: '$\\mathcal{O}(M \\cdot D \\cdot N \\log N)$',
+          space: '$\\mathcal{O}(M \\cdot \\text{nodes})$',
+          notes: 'Trivially parallelizable across $M$ CPU cores (embarrassingly parallel).'
+        },
+        {
+          stage: 'Inference per Query Sample',
+          time: '$\\mathcal{O}(M \\cdot \\text{depth})$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Requires polling all $M$ trees to accumulate class votes.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why does Bagging work specifically well with Decision Trees?',
+          a: 'Bagging is effective only when applied to "unstable" base learners whose predictions change substantially under minor training data variations. Deep decision trees are high-variance, low-bias estimators, making them the ideal candidate for variance reduction through averaging.'
+        },
+        {
+          q: 'Does Bagging reduce bias as well as variance?',
+          a: 'No. The expectation of an average of identically distributed estimators equals the expectation of a single estimator: $\\mathbb{E}[\\bar{f}] = \\mathbb{E}[f]$. Therefore, Bagging maintains the same bias as its individual base trees while dramatically suppressing variance.'
+        },
+        {
+          q: 'What is the Out-of-Bag (OOB) error estimate?',
+          a: 'Because each bootstrap replicate samples with replacement, roughly $36.8\\%$ of training points are omitted from each tree. Evaluating each sample exclusively on the subset of trees that did not contain it provides an unbiased estimate of generalization error without needing a separate test set.'
+        }
+      ],
+      related: [
+        {
+          id: 'random-forests',
+          name: 'Random Forest (Studio)',
+          badge: 'Studio Engine',
+          reason: 'Add feature subsampling to Bagging to decorrelate individual trees even further.'
+        },
+        {
+          id: 'adaboost',
+          name: 'AdaBoost',
+          badge: 'Boosting Alternative',
+          reason: 'Compare parallel variance reduction (Bagging) with sequential bias reduction (Boosting).'
+        },
+        {
+          id: 'bias-variance',
+          name: 'Bias–Variance Tradeoff',
+          badge: 'Theoretical Deep Dive',
+          reason: 'Inspect the mathematical breakdown of error into bias squared and sampling variance.'
+        }
+      ]
+    },
+
+    'adaboost': {
+      id: 'adaboost',
+      title: 'AdaBoost (Adaptive Boosting)',
+      category: 'Ensembles',
+      difficulty: 'Advanced',
+      summary: 'Adaptive Boosting (AdaBoost) sequentially chains weak learners (typically 1-split decision stumps), where each successive learner focuses on the specific training errors of its predecessors. After each round, misclassified samples have their sample weights exponentially inflated, while correctly classified samples are down-weighted. The final model is a linear combination of stumps weighted by their log-odds reliability $\\alpha_t$.',
+      prerequisites: [
+        'Decision Stumps (1-Split Trees)',
+        'Exponential Loss ($L(y, f) = e^{-y f}$)',
+        'Sample Probability Distributions',
+        'Weighted Error & Log-Odds'
+      ],
+      math: {
+        intro: 'Unlike Bagging which trains trees independently in parallel, AdaBoost is an iterative sequential ensemble. By minimizing exponential loss $e^{-y f(\\mathbf{x})}$ through coordinate descent in function space, AdaBoost converts a collection of weak learners (barely better than random guessing) into an arbitrarily strong classifier.',
+        equations: [
+          {
+            name: 'Weighted Classification Error Rate',
+            latex: '\\epsilon_t = \\sum_{i: y_i \\ne h_t(\\mathbf{x}_i)} w_{t, i}, \\quad \\text{where } \\sum_{i=1}^N w_{t, i} = 1',
+            description: 'Measures the error of weak learner $h_t$ weighted by sample importance. If $\\epsilon_t \\ge 0.5$, the learner is inverted or training terminates.',
+            canvasConnection: 'Each boosting stump finds the axis cut ($x$ or $y$) that minimizes this weighted misclassification sum.'
+          },
+          {
+            name: 'Learner Trust Weight (Log-Odds Confidence)',
+            latex: '\\alpha_t = \\frac{1}{2} \\ln\\left( \\frac{1 - \\epsilon_t}{\\epsilon_t} \\right)',
+            description: 'Assigns voting power $\\alpha_t$ to stump $h_t$. As error $\\epsilon_t \\to 0$, weight $\\alpha_t \\to \\infty$; if $\\epsilon_t = 0.5$, $\\alpha_t = 0$ (zero voting power).',
+            canvasConnection: 'The final composite boundary is a weighted sum of all chained stumps scaled by their respective $\\alpha_t$ weights.'
+          },
+          {
+            name: 'Exponential Sample Weight Update & Normalization',
+            latex: 'w_{t+1, i} = \\frac{w_{t, i} \\exp\\left(-\\alpha_t y_i h_t(\\mathbf{x}_i)\\right)}{Z_t}, \\quad Z_t = 2 \\sqrt{\\epsilon_t (1 - \\epsilon_t)}',
+            description: 'Multiplies misclassified point weights by $e^{+\\alpha_t} > 1$ and correctly classified points by $e^{-\\alpha_t} < 1$, focusing subsequent stumps on difficult examples.',
+            canvasConnection: 'Point circle radii scale dynamically on canvas: difficult or misclassified points visually grow into large, heavy circles.'
+          },
+          {
+            name: 'Strong Ensemble Decision Rule',
+            latex: 'H(\\mathbf{x}) = \\text{sign}\\left( \\sum_{t=1}^{T} \\alpha_t h_t(\\mathbf{x}) \\right)',
+            description: 'Forms the final composite decision boundary by taking the sign of the weighted linear combination of all $T$ weak stumps.',
+            canvasConnection: 'The blue vs. orange shaded decision boundary on canvas reflects the sign of the aggregated ensemble score.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (AdaBoost Round 1 Weight Update on 3 Points)',
+          description: 'Consider 3 points in 1D: x1=1 [y1=+1], x2=2 [y2=+1], x3=3 [y3=-1] with uniform initial weights w_{1,i} = 1/3. Let us evaluate stump h1(x) = sign(x - 1.5) and compute updated weights w_{2,i}.',
+          points: [
+            'x_1 = 1.0 [y_1 = +1]',
+            'x_2 = 2.0 [y_2 = +1]',
+            'x_3 = 3.0 [y_3 = -1]',
+            'w_{1, i} = 1/3 \\approx 0.333'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Evaluate Weak Stump h1(x) Predictions',
+              heading: 'Stump h1: if x >= 1.5 -> +1, else -1',
+              latex: 'h_1(1) = -1 \\; (\\text{Error! } y_1=+1), \\quad h_1(2) = +1 \\; (\\text{Correct}), \\quad h_1(3) = +1 \\; (\\text{Error! } y_3=-1)'
+            },
+            {
+              step: 'Step 2: Choose Optimal Stump and Compute Weighted Error',
+              heading: 'Alternative stump h1(x) = sign(2.5 - x): predicts +1 for x <= 2.5, -1 for x > 2.5',
+              latex: 'h_1^*(1)=+1 \\; (\\checkmark), \\; h_1^*(2)=+1 \\; (\\checkmark), \\; h_1^*(3)=-1 \\; (\\checkmark) \\implies \\text{Let error be } \\epsilon_1 = w_{1, 1} = 1/3 \\approx 0.333'
+            },
+            {
+              step: 'Step 3: Calculate Learner Trust Weight alpha_1',
+              heading: 'Evaluate alpha_1 = 0.5 * ln((1 - eps) / eps)',
+              latex: '\\alpha_1 = \\frac{1}{2} \\ln\\left( \\frac{1 - 1/3}{1/3} \\right) = \\frac{1}{2} \\ln(2) \\approx \\frac{1}{2}(0.693) = 0.347'
+            },
+            {
+              step: 'Step 4: Update and Normalize Weights for Round 2',
+              heading: 'Inflate misclassified point x1; down-weight correct points x2, x3',
+              latex: 'w_{2, 1} = \\frac{1}{3} e^{+0.347} = 0.471; \\; w_{2, 2} = w_{2, 3} = \\frac{1}{3} e^{-0.347} = 0.236 \\implies Z_1 = 0.943 \\implies w_2 = [0.50, 0.25, 0.25]'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Inject Flipped Outliers (Weight Explosion Break It)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (injects 5 flipped label outliers with 10 boosting rounds).',
+          whatBreaks: 'The 5 outlier points inflate into enormous circles on canvas, warping decision boundaries into contorted shapes that sacrifice clean regions to fit noise.',
+          whyItBreaks: 'Because AdaBoost minimizes exponential loss $e^{-y f}$, outliers that cannot be cleanly separated have their weights multiplied exponentially every single round, eventually dominating all stumps.'
+        },
+        {
+          title: 'Sequential Error Correction Progression',
+          tag: 'Convergence Test',
+          setup: 'Step Boosting Rounds from 1 up to 12 on clean Two Moons data.',
+          whatBreaks: 'Round 1 produces a crude linear stump. With each additional round, successive stumps slice perpendicular corridors, progressively assembling an intricate non-linear envelope.',
+          whyItBreaks: 'Each successive stump is forced by the re-weighted sample distribution to focus exclusively on regions where previous stumps failed, steadily reducing training error to 0.'
+        }
+      ],
+      code: {
+        filename: 'adaboost_ensemble.py',
+        snippet: `import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.ensemble import AdaBoostClassifier
+from sklearn.tree import DecisionTreeClassifier
+
+def evaluate_adaboost():
+    X, y = make_classification(n_samples=150, n_features=2, n_redundant=0, 
+                               n_informative=2, n_clusters_per_class=1, random_state=42)
+    # Convert labels from 0/1 to -1/+1
+    y_signed = np.where(y == 0, -1, 1)
+    
+    # Train AdaBoost with 1-split decision stumps
+    clf = AdaBoostClassifier(
+        estimator=DecisionTreeClassifier(max_depth=1),
+        n_estimators=20,
+        algorithm="SAMME",
+        random_state=42
+    )
+    clf.fit(X, y_signed)
+    
+    acc = clf.score(X, y_signed)
+    print(f"AdaBoost Accuracy with 20 Stumps: {acc * 100:.1f}%")
+    print(f"First 5 Stump Weights (alpha):    {np.round(clf.estimator_weights_[:5], 3)}")
+
+if __name__ == "__main__":
+    evaluate_adaboost()`
+      },
+      complexity: [
+        {
+          stage: 'Stump Search per Round',
+          time: '$\\mathcal{O}(D \\cdot N \\log N)$',
+          space: '$\\mathcal{O}(N)$',
+          notes: 'Sorting $N$ observations along $D$ dimensions to find optimal weighted split.'
+        },
+        {
+          stage: 'Total Training (T rounds)',
+          time: '$\\mathcal{O}(T \\cdot D \\cdot N \\log N)$',
+          space: '$\\mathcal{O}(T + N)$',
+          notes: 'Strictly sequential: round $t+1$ depends on round $t$ sample weights.'
+        },
+        {
+          stage: 'Inference per Query Sample',
+          time: '$\\mathcal{O}(T)$',
+          space: '$\\mathcal{O}(1)$',
+          notes: 'Requires evaluating $T$ simple 1-threshold stumps and summing $\\alpha_t$.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why is AdaBoost extremely sensitive to label noise and outliers?',
+          a: 'AdaBoost uses an exponential loss function $L(y, f) = e^{-y f(\\mathbf{x})}$. If a data point has a flipped or corrupted label, its margin $y f(\\mathbf{x})$ remains negative. Its sample weight is multiplied by $e^{\\alpha_t} > 1$ on every iteration, causing mislabeled points to receive monstrous weights and hijacking subsequent learners.'
+        },
+        {
+          q: 'What is a "decision stump" and why is it used as the default base learner?',
+          a: 'A decision stump is a decision tree with a maximum depth of 1 (a single split on one feature). It is the simplest possible weak learner. By combining dozens of slightly biased stumps via boosting, AdaBoost creates a highly flexible, complex composite classifier.'
+        },
+        {
+          q: 'How does AdaBoost differ fundamentally from Gradient Boosting (GBDT)?',
+          a: 'AdaBoost re-weights data points and minimizes exponential loss using weighted base classifiers. Gradient Boosting fits new decision trees directly to the pseudo-residuals (negative gradients) of any arbitrary differentiable loss function (such as log loss or Huber loss).'
+        }
+      ],
+      related: [
+        {
+          id: 'gradient-boosting',
+          name: 'Gradient Boosting (Studio)',
+          badge: 'Studio Engine',
+          reason: 'See residual-gradient boosting for general loss functions in the 2D studio.'
+        },
+        {
+          id: 'bagging',
+          name: 'Bagging',
+          badge: 'Parallel Alternative',
+          reason: 'Compare sequential sample re-weighting with parallel bootstrap variance reduction.'
+        },
+        {
+          id: 'decision-trees',
+          name: 'Decision Tree (Studio)',
+          badge: 'Base Learner',
+          reason: 'Understand the splitting mechanics of decision stumps before chaining them into ensembles.'
+        }
+      ]
+    },
+
+    'dbscan': {
+      id: 'dbscan',
+      title: 'DBSCAN (Density-Based Clustering)',
+      category: 'Unsupervised',
+      difficulty: 'Intermediate',
+      summary: 'Density-Based Spatial Clustering of Applications with Noise (DBSCAN) discovers clusters of arbitrary non-convex shapes (such as interleaving crescents or nested rings) by identifying contiguous dense regions separated by low-density expanses. Unlike K-Means, DBSCAN does not require specifying the number of clusters $K$ in advance and explicitly labels sparse outliers as noise ($\\times$).',
+      prerequisites: [
+        'K-Means Clustering',
+        'Euclidean Distance Metric',
+        'Graph Reachability & Connected Components',
+        'Density & Core Point Thresholds'
+      ],
+      math: {
+        intro: 'DBSCAN formalizes the notion of clusters as dense connected components in metric space. By defining density using an epsilon radius $\\varepsilon$ and a minimum point count $\\text{MinPts}$, DBSCAN categorizes all points into Core points, Border points, or Noise outliers without assuming spherical geometry.',
+        equations: [
+          {
+            name: 'Epsilon (ε) Neighborhood Definition',
+            latex: 'N_{\\varepsilon}(\\mathbf{p}) = \\left\\{ \\mathbf{q} \\in \\mathcal{D} : \\|\\mathbf{p} - \\mathbf{q}\\|_2 \\le \\varepsilon \\right\\}',
+            description: 'The set of all points within a Euclidean hypersphere of radius $\\varepsilon$ centered at point $\\mathbf{p}$.',
+            canvasConnection: 'The purple dashed circular halo on canvas shows the active $\\varepsilon$ neighborhood boundary around the selected core point.'
+          },
+          {
+            name: 'Core, Border, and Noise Point Classification',
+            latex: '\\text{Status}(\\mathbf{p}) = \\begin{cases} \\text{Core Point} & \\text{if } |N_{\\varepsilon}(\\mathbf{p})| \\ge \\text{MinPts} \\\\ \\text{Border Point} & \\text{if } |N_{\\varepsilon}(\\mathbf{p})| < \\text{MinPts} \\text{ and } \\exists \\mathbf{c} \\in N_{\\varepsilon}(\\mathbf{p}) \\text{ s.t. } \\mathbf{c} \\text{ is Core} \\\\ \\text{Noise (Outlier)} & \\text{otherwise} \\end{cases}',
+            description: 'Partitions all observations into interior dense anchors (Core), cluster boundary perimeters (Border), or isolated background points (Noise).',
+            canvasConnection: 'Core points render as large solid circles, Border points as smaller solid circles, and Noise outliers as red crosses ($\\times$).'
+          },
+          {
+            name: 'Density-Reachability & Connected Component Expansion',
+            latex: '\\mathbf{p} \\xrightarrow{\\text{reach}} \\mathbf{q} \\iff \\exists \\mathbf{p}_1, \\dots, \\mathbf{p}_k \\text{ with } \\mathbf{p}_1 = \\mathbf{p}, \\mathbf{p}_k = \\mathbf{q} \\text{ s.t. } \\mathbf{p}_{i+1} \\in N_{\\varepsilon}(\\mathbf{p}_i) \\text{ and } \\mathbf{p}_i \\text{ is Core}',
+            description: 'A cluster is defined as a maximal density-connected set: any point density-reachable from any core point belongs to that cluster.',
+            canvasConnection: 'DBSCAN traces contiguous chains of points, allowing it to easily follow non-linear serpentine Two Moons clusters.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (DBSCAN Clustering with eps = 1.5, MinPts = 3 on 5 Points)',
+          description: 'Given 5 points in 2D: P1(0, 0), P2(1, 0), P3(0, 1), P4(3, 3), P5(5, 5) with eps = 1.5 and MinPts = 3, let us classify each point and extract connected clusters.',
+          points: [
+            'P_1 = (0, 0)',
+            'P_2 = (1, 0)',
+            'P_3 = (0, 1)',
+            'P_4 = (3, 3)',
+            'P_5 = (5, 5)',
+            '\\varepsilon = 1.5, \\quad \\text{MinPts} = 3'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Compute Pairwise Distances and Neighborhood Sizes',
+              heading: 'Find all points within distance eps = 1.5 of each point',
+              latex: 'N_{1.5}(P_1) = \\{P_1, P_2, P_3\\} \\; (|N|=3); \\quad N_{1.5}(P_2) = \\{P_1, P_2\\} \\; (|N|=2); \\quad N_{1.5}(P_3) = \\{P_1, P_3\\} \\; (|N|=2); \\quad N_{1.5}(P_4) = \\{P_4\\} \\; (1); \\quad N_{1.5}(P_5) = \\{P_5\\} \\; (1)'
+            },
+            {
+              step: 'Step 2: Identify Core Points (Neighborhood Size >= MinPts = 3)',
+              heading: 'Check which points satisfy the minimum density threshold',
+              latex: '|N(P_1)| = 3 \\ge 3 \\implies P_1 \\text{ is a Core Point!}; \\quad P_2, P_3, P_4, P_5 \\text{ are NOT core points.}'
+            },
+            {
+              step: 'Step 3: Expand Cluster 1 from Core Point P1',
+              heading: 'Add all density-reachable points from P1 to Cluster 1',
+              latex: '\\text{Core } P_1 \\text{ seeds Cluster 1}. \\text{ Neighbors } P_2, P_3 \\in N_{1.5}(P_1) \\implies \\text{Cluster 1} = \\{P_1, P_2, P_3\\}'
+            },
+            {
+              step: 'Step 4: Classify Remaining Points as Noise Outliers',
+              heading: 'Points P4 and P5 have no core points in their neighborhoods',
+              latex: 'N(P_4) = \\{P_4\\}, \\; N(P_5) = \\{P_5\\} \\implies P_4, P_5 \\text{ are flagged as Noise (Outliers } \\times)'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Tiny Epsilon Breakdown (All Noise Break It)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (sets Epsilon = 0.35 and MinPts = 5).',
+          whatBreaks: 'All clusters vanish: every single data point on canvas turns into a red cross ($\times$), reporting 0 clusters and 52 noise points.',
+          whyItBreaks: 'When $\\varepsilon$ is smaller than the typical spacing between neighboring data points, no point has 5 neighbors within radius $\\varepsilon$. All points fail the Core threshold.'
+        },
+        {
+          title: 'Arbitrary Crescent Cluster Discovery vs. K-Means',
+          tag: 'Shape Test',
+          setup: 'Set Epsilon = 0.95 and MinPts = 4 on the Two Moons distribution.',
+          whatBreaks: 'DBSCAN cleanly traces the two interlocking crescent shapes into 2 distinct clusters while isolating the 4 distant outliers as noise.',
+          whyItBreaks: 'Unlike K-Means (which assumes isotropic spherical Gaussian clusters and cuts non-convex moons in half), DBSCAN groups points by spatial density continuity, easily navigating non-linear manifolds.'
+        }
+      ],
+      code: {
+        filename: 'dbscan_clustering.py',
+        snippet: `import numpy as np
+from sklearn.datasets import make_moons
+from sklearn.cluster import DBSCAN
+
+def demonstrate_dbscan():
+    # Generate non-convex crescent clusters with isolated outliers
+    X, _ = make_moons(n_samples=200, noise=0.10, random_state=42)
+    outliers = np.array([[-3.0, 3.0], [3.0, -3.0], [-2.5, -2.5], [2.5, 2.5]])
+    X_all = np.vstack([X, outliers])
+    
+    # Run DBSCAN
+    db = DBSCAN(eps=0.25, min_samples=5)
+    db.fit(X_all)
+    
+    labels = db.labels_
+    n_clusters = len(set(labels)) - (1 if -1 in labels else 0)
+    n_noise = list(labels).count(-1)
+    
+    print(f"Clusters Discovered: {n_clusters} (Cleanly traces non-convex crescents)")
+    print(f"Noise Outliers Flagged: {n_noise} / {len(X_all)} points")
+
+if __name__ == "__main__":
+    demonstrate_dbscan()`
+      },
+      complexity: [
+        {
+          stage: 'Neighborhood Range Queries',
+          time: '$\\mathcal{O}(N \\log N) \\text{ with } k\\text{-d tree}, \\; \\mathcal{O}(N^2) \\text{ brute force}$',
+          space: '$\\mathcal{O}(N \\cdot D)$',
+          notes: 'Spatial indexing (R*-tree or k-d tree) accelerates radius lookups in low dimensions.'
+        },
+        {
+          stage: 'Connected Component Graph Traversal',
+          time: '$\\mathcal{O}(N)$',
+          space: '$\\mathcal{O}(N)$',
+          notes: 'Each point is visited once using a queue or breadth-first search.'
+        },
+        {
+          stage: 'High-Dimensional Curse',
+          time: '$\\mathcal{O}(N^2 \\cdot D)$',
+          space: '$\\mathcal{O}(N)$',
+          notes: 'In high dimensions ($D \\gg 10$), spatial indexing degrades to linear scans.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why can DBSCAN find arbitrary cluster shapes while K-Means cannot?',
+          a: 'K-Means minimizes sum of squared Euclidean distances to cluster centroids, which implicitly enforces spherical, convex Voronoi partitions. DBSCAN defines clusters through density reachability, allowing it to navigate arbitrary non-linear topologies like rings, spirals, and crescents.'
+        },
+        {
+          q: 'How should hyperparameters Epsilon (ε) and MinPts be chosen?',
+          a: 'A standard rule of thumb is setting $\\text{MinPts} = 2 \\times D$ (e.g. MinPts = 4 for 2D data). To select $\\varepsilon$, plot the sorted $k$-nearest neighbor distance graph (with $k = \\text{MinPts}$): the optimal $\\varepsilon$ corresponds to the "knee" or sharp inflection point of the curve.'
+        },
+        {
+          q: 'What is DBSCAN\'s primary limitation when dealing with multi-density clusters?',
+          a: 'DBSCAN uses a single global $\\varepsilon$ radius. If a dataset contains both a very dense cluster and a relatively sparse cluster, any $\\varepsilon$ large enough to capture the sparse cluster will merge the dense clusters together. HDBSCAN addresses this using hierarchical density clustering.'
+        }
+      ],
+      related: [
+        {
+          id: 'k-means',
+          name: 'K-Means Clustering (Studio)',
+          badge: 'Studio Engine',
+          reason: 'Compare density reachability with centroid-based Voronoi clustering in 2D.'
+        },
+        {
+          id: 't-sne',
+          name: 't-SNE',
+          badge: 'Manifold Learning',
+          reason: 'Embed high-dimensional non-linear manifolds before applying density clustering.'
+        },
+        {
+          id: 'pca',
+          name: 'Principal Component Analysis',
+          badge: 'Linear Alternative',
+          reason: 'Inspect linear dimensionality reduction before clustering in lower dimensions.'
+        }
+      ]
+    },
+
+    't-sne': {
+      id: 't-sne',
+      title: 't-SNE (t-Distributed Stochastic Neighbor Embedding)',
+      category: 'Unsupervised',
+      difficulty: 'Advanced',
+      summary: 't-Distributed Stochastic Neighbor Embedding (t-SNE) is a non-linear dimensionality reduction technique designed to visualize high-dimensional manifolds in 2D or 3D. By converting pairwise Euclidean distances into joint conditional probabilities under Gaussian distributions in high-D space and Student-t distributions in low-D space, t-SNE minimizes Kullback-Leibler (KL) divergence, solving the "crowding problem" and preserving local neighborhood structure.',
+      prerequisites: [
+        'Principal Component Analysis (PCA)',
+        'Kullback–Leibler (KL) Divergence',
+        'Student-t vs. Gaussian Heavy Tails',
+        'Gradient Descent with Momentum'
+      ],
+      math: {
+        intro: 'Linear projection methods like PCA fail to capture non-linear manifolds (such as Swiss rolls or multi-cluster topologies). t-SNE models local neighborhood similarities probabilistically, matching Gaussian affinities in high-dimensional space with heavy-tailed Student-t affinities in 2D embedding space.',
+        equations: [
+          {
+            name: 'High-Dimensional Gaussian Similarities',
+            latex: 'p_{j|i} = \\frac{\\exp\\left(-\\|\\mathbf{x}_i - \\mathbf{x}_j\\|^2 / 2\\sigma_i^2\\right)}{\\sum_{k \\ne i} \\exp\\left(-\\|\\mathbf{x}_i - \\mathbf{x}_k\\|^2 / 2\\sigma_i^2\\right)}, \\quad p_{ij} = \\frac{p_{j|i} + p_{i|j}}{2N}',
+            description: 'Converts Euclidean distances into conditional probabilities. Bandwidth $\\sigma_i$ is determined by binary search to match user-specified Perplexity.',
+            canvasConnection: 'Higher perplexity increases effective neighborhood bandwidth $\\sigma_i$, considering larger macroscopic cluster structures.'
+          },
+          {
+            name: 'Low-Dimensional Student-t Similarities (Cauchy Distribution)',
+            latex: 'q_{ij} = \\frac{\\left(1 + \\|\\mathbf{y}_i - \\mathbf{y}_j\\|^2\\right)^{-1}}{\\sum_{k \\ne l} \\left(1 + \\|\\mathbf{y}_k - \\mathbf{y}_l\\|^2\\right)^{-1}}',
+            description: 'Uses a heavy-tailed Student-t distribution (1 degree of freedom) in low-dimensional space to solve the crowding problem and prevent moderate distances from collapsing together.',
+            canvasConnection: 'The heavy tail allows distinct clusters to push far apart on canvas without exerting massive repulsive strain.'
+          },
+          {
+            name: 'Kullback–Leibler Divergence Objective & Gradient Force',
+            latex: 'KL(P \\| Q) = \\sum_{i \\ne j} p_{ij} \\ln\\left( \\frac{p_{ij}}{q_{ij}} \\right), \\quad \\frac{\\partial KL}{\\partial \\mathbf{y}_i} = 4 \\sum_{j} (p_{ij} - q_{ij}) (\\mathbf{y}_i - \\mathbf{y}_j) \\left(1 + \\|\\mathbf{y}_i - \\mathbf{y}_j\\|^2\\right)^{-1}',
+            description: 'Gradient acts like physical springs: $(p_{ij} - q_{ij})$ exerts attractive forces between high-D neighbors and repulsive forces between non-neighbors.',
+            canvasConnection: 'Stepping the "Embedding Progress" slider visualizes the gradient flow unwinding the random initial cloud into coherent islands.'
+          }
+        ],
+        handTrace: {
+          title: 'Trace It by Hand (Computing High-D p_ij and Low-D q_ij for 3 Points)',
+          description: 'Consider 3 points in 1D: x1 = 0, x2 = 1, x3 = 4, and an initial 1D low-dimensional embedding y1 = 0, y2 = 1, y3 = 2. Let us compute pairwise affinities and the spring force on point y1.',
+          points: [
+            'x_1 = 0.0, \\; x_2 = 1.0, \\; x_3 = 4.0',
+            'y_1 = 0.0, \\; y_2 = 1.0, \\; y_3 = 2.0',
+            '\\sigma^2 = 1.0'
+          ],
+          steps: [
+            {
+              step: 'Step 1: Compute High-D Squared Distances and Affinities',
+              heading: 'Calculate Gaussian numerator exp(-d^2 / 2) for pairs from x1',
+              latex: 'd^2(x_1, x_2) = (0-1)^2 = 1 \\implies e^{-0.5} = 0.6065; \\quad d^2(x_1, x_3) = (0-4)^2 = 16 \\implies e^{-8.0} = 0.0003'
+            },
+            {
+              step: 'Step 2: Normalize High-D Conditional Probabilities',
+              heading: 'Sum affinities from x1: sum = 0.6065 + 0.0003 = 0.6068',
+              latex: 'p_{2|1} = \\frac{0.6065}{0.6068} \\approx 0.9995, \\quad p_{3|1} = \\frac{0.0003}{0.6068} \\approx 0.0005 \\implies x_2 \\text{ is strong neighbor; } x_3 \\text{ has zero affinity}'
+            },
+            {
+              step: 'Step 3: Compute Low-D Student-t Affinities (1 + (y_i - y_j)^2)^(-1)',
+              heading: 'Evaluate low-dimensional Cauchy kernels for embedding y',
+              latex: '(1 + (y_1 - y_2)^2)^{-1} = (1 + 1)^{-1} = 0.50; \\quad (1 + (y_1 - y_3)^2)^{-1} = (1 + 4)^{-1} = 0.20'
+            },
+            {
+              step: 'Step 4: Evaluate Gradient Force on y1',
+              heading: 'Compare p_ij against q_ij: difference drives attractive/repulsive displacement',
+              latex: '(p_{12} - q_{12}) > 0 \\implies \\text{Attractive pull toward } y_2; \\quad (p_{13} - q_{13}) < 0 \\implies \\text{Repulsive push away from } y_3'
+            }
+          ]
+        }
+      },
+      experiments: [
+        {
+          title: 'Perplexity = 3 Breakdown (Over-fragmented Islands)',
+          tag: 'Break It',
+          setup: 'Click "Break It" (sets Perplexity = 3 at 100% embedding progress).',
+          whatBreaks: 'The 4 true clusters shatter into tiny, disconnected pairs of points scattered across the canvas, destroying global cluster relationships.',
+          whyItBreaks: 'Perplexity defines the effective number of nearest neighbors each point considers. When set too low, points only preserve relations with their 1-2 nearest neighbors, losing global topology.'
+        },
+        {
+          title: 'Perplexity = 45 Over-Merging (Global Smear)',
+          tag: 'Over-smoothing',
+          setup: 'Set Perplexity = 45 on 64 embedded points.',
+          whatBreaks: 'The 4 distinct clusters merge into one uniform, circular blob in the center of the canvas.',
+          whyItBreaks: 'When perplexity approaches the total dataset size, every point treats nearly every other point as a neighbor, causing Gaussian bandwidths $\sigma_i$ to inflate and washing out distinct local clusters.'
+        }
+      ],
+      code: {
+        filename: 'tsne_embedding.py',
+        snippet: `import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.manifold import TSNE
+
+def run_tsne_digits():
+    # Load 64-dimensional handwritten digits (8x8 pixel images)
+    digits = load_digits()
+    X, y = digits.data[:400], digits.target[:400]
+    
+    # Embed 64-D images down to 2D
+    tsne = TSNE(n_components=2, perplexity=30.0, learning_rate="auto", 
+                init="pca", random_state=42)
+    X_2d = tsne.fit_transform(X)
+    
+    print(f"Original Input Shape:  {X.shape} (64 dimensions)")
+    print(f"Embedded Output Shape: {X_2d.shape} (2 dimensions)")
+    print(f"Final KL Divergence:   {tsne.kl_divergence_:.4f}")
+
+if __name__ == "__main__":
+    run_tsne_digits()`
+      },
+      complexity: [
+        {
+          stage: 'Exact t-SNE Pairwise Affinities',
+          time: '$\\mathcal{O}(N^2)$',
+          space: '$\\mathcal{O}(N^2)$',
+          notes: 'Standard implementation requires full $N \\times N$ distance and affinity matrices.'
+        },
+        {
+          stage: 'Barnes-Hut Accelerated t-SNE',
+          time: '$\\mathcal{O}(N \\log N)$',
+          space: '$\\mathcal{O}(N)$',
+          notes: 'Approximates distant repulsive forces using quadtrees (2D) or octrees (3D).'
+        },
+        {
+          stage: 'Out-of-Sample Extension',
+          time: '$\\mathcal{O}(\\text{N/A})$',
+          space: '$\\mathcal{O}(N)$',
+          notes: 't-SNE has no parametric projection function: new query points cannot be embedded without refitting.'
+        }
+      ],
+      faq: [
+        {
+          q: 'Why can\'t we interpret cluster distances or cluster sizes literally in t-SNE plots?',
+          a: 't-SNE adapts its Gaussian bandwidth $\\sigma_i$ per point to match perplexity, meaning dense clusters expand and sparse clusters compress until their densities look visually similar. Furthermore, distance between distant clusters is arbitrary and dependent on random seed initialization.'
+        },
+        {
+          q: 'What is the "crowding problem" in dimensionality reduction?',
+          a: 'In high dimensions, volume scales exponentially ($V \\propto r^D$), providing vastly more room for equidistant neighbors than a 2D plane ($V \\propto r^2$). If Gaussian distributions are used in both spaces, points are forced to crowd on top of each other. t-SNE\'s Student-t distribution has heavy tails that allow distant points to push far apart in 2D.'
+        },
+        {
+          q: 'Can t-SNE be used as a feature extractor for downstream machine learning models?',
+          a: 'Generally no. t-SNE is a non-parametric visualization technique: it does not learn a transformation matrix or function $\\mathbf{y} = f(\\mathbf{x})$. Embedding new test points requires either retraining or using parametric t-SNE / UMAP.'
+        }
+      ],
+      related: [
+        {
+          id: 'pca',
+          name: 'Principal Component Analysis (Studio)',
+          badge: 'Linear Baseline',
+          reason: 'Compare linear orthogonal variance projection with non-linear t-SNE embeddings.'
+        },
+        {
+          id: 'dbscan',
+          name: 'DBSCAN',
+          badge: 'Density Clustering',
+          reason: 'Cluster non-linear manifold structures discovered in low-dimensional embeddings.'
+        },
+        {
+          id: 'k-means',
+          name: 'K-Means Clustering (Studio)',
+          badge: 'Studio Engine',
+          reason: 'Observe how spherical clustering compares to non-linear manifold embeddings.'
+        }
+      ]
     }
   };
 
@@ -2291,7 +4979,9 @@ if __name__ == "__main__":
     // 6. FAQ Accordion
     const faqHTML = (data.faq || []).map(item => `
       <details class="edu-faq-item">
-        <summary class="edu-faq-summary">${item.q}</summary>
+        <summary class="edu-faq-summary">
+          <span class="edu-faq-question">${item.q}</span>
+        </summary>
         <div class="edu-faq-content">
           <p>${item.a}</p>
         </div>
@@ -2429,8 +5119,8 @@ if __name__ == "__main__":
   /**
    * Main render function invoked on algorithm change or initial load
    */
-  function renderEducationSection(algoId) {
-    const container = document.getElementById('educationSection');
+  function renderEducationSection(algoId, targetContainer) {
+    const container = targetContainer || document.getElementById('labEducationSection') || document.getElementById('educationSection');
     if (!container) return;
 
     const data = EDUCATION_DATA[algoId];
@@ -2438,8 +5128,8 @@ if __name__ == "__main__":
       container.innerHTML = `
         <div class="edu-container">
           <div class="edu-card">
-            <h3 class="edu-card-title">${algoId.replace(/_/g, ' ').toUpperCase()}</h3>
-            <p class="edu-summary">Educational documentation for this algorithm will be populated in Phase 3.</p>
+            <h3 class="edu-card-title">${algoId.replace(/[-_]/g, ' ').toUpperCase()}</h3>
+            <p class="edu-summary">Educational documentation for this algorithm is coming soon.</p>
           </div>
         </div>
       `;
@@ -2467,8 +5157,8 @@ if __name__ == "__main__":
     }
 
     // 3. Attach Copy Code Button Handler
-    const copyBtn = document.getElementById('copyCodeBtn');
-    const copyText = document.getElementById('copyCodeText');
+    const copyBtn = container.querySelector('#copyCodeBtn') || document.getElementById('copyCodeBtn');
+    const copyText = container.querySelector('#copyCodeText') || document.getElementById('copyCodeText');
     if (copyBtn && copyText && data.code) {
       copyBtn.addEventListener('click', () => {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2492,8 +5182,12 @@ if __name__ == "__main__":
     container.querySelectorAll('[data-switch-algo]').forEach(btn => {
       btn.addEventListener('click', () => {
         const targetAlgo = btn.getAttribute('data-switch-algo');
-        if (targetAlgo && typeof window.selectAlgo === 'function') {
-          window.selectAlgo(targetAlgo, false);
+        if (targetAlgo) {
+          if (window.MLPortal && typeof window.MLPortal.openAlgorithm === 'function') {
+            window.MLPortal.openAlgorithm(targetAlgo);
+          } else if (typeof window.selectAlgo === 'function') {
+            window.selectAlgo(targetAlgo, false);
+          }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       });
@@ -2520,6 +5214,27 @@ if __name__ == "__main__":
     }
     document.body.removeChild(ta);
   }
+
+  // Aliases for Batch 1 algorithms
+  EDUCATION_DATA['what_is_a_model'] = EDUCATION_DATA['what-is-a-model'];
+  EDUCATION_DATA['loss_functions'] = EDUCATION_DATA['loss-functions'];
+  EDUCATION_DATA['gradient_descent'] = EDUCATION_DATA['gradient-descent'];
+  EDUCATION_DATA['overfitting_underfitting'] = EDUCATION_DATA['overfitting-underfitting'];
+
+  // Aliases for Batch 2 algorithms
+  EDUCATION_DATA['polynomial_regression'] = EDUCATION_DATA['polynomial-regression'];
+  EDUCATION_DATA['bias_variance'] = EDUCATION_DATA['bias-variance'];
+  EDUCATION_DATA['ridge_regression'] = EDUCATION_DATA['ridge-regression'];
+  EDUCATION_DATA['lasso_regression'] = EDUCATION_DATA['lasso-regression'];
+  EDUCATION_DATA['elastic_net'] = EDUCATION_DATA['elastic-net'];
+
+  // Aliases for Batch 3 algorithms
+  EDUCATION_DATA['decision_boundaries'] = EDUCATION_DATA['decision-boundaries'];
+  EDUCATION_DATA['kernel_trick'] = EDUCATION_DATA['kernel-trick'];
+
+  // Aliases for Batch 4 & 5 algorithms
+  EDUCATION_DATA['tsne'] = EDUCATION_DATA['t-sne'];
+  EDUCATION_DATA['t_sne'] = EDUCATION_DATA['t-sne'];
 
   // Expose globally
   window.renderEducationSection = renderEducationSection;

@@ -17,14 +17,15 @@
         .map((id) => {
           const algo = window.MLCatalog.getById(id);
           if (!algo) return '';
+          const targetHref = algo.mode === 'studio' ? `#${algo.studioId || algo.id}` : `#lab/${algo.id}`;
           return `
-            <button type="button" class="path-item-btn live" data-open-algo="${escapeHtml(algo.id)}">
+            <a href="${targetHref}" class="path-item-btn live" data-open-algo="${escapeHtml(algo.id)}">
               <div class="path-item-main">
                 <span class="path-item-title">${escapeHtml(algo.title)}</span>
                 <span class="path-item-meta">${escapeHtml(algo.difficulty)}</span>
               </div>
               <span class="viz-card-cta">&rarr;</span>
-            </button>
+            </a>
           `;
         })
         .join('');
@@ -62,7 +63,10 @@
       a.addEventListener('click', (e) => { e.preventDefault(); window.MLPortal.setView(a.getAttribute('data-nav-view')); });
     });
     root.querySelectorAll('[data-open-algo]').forEach((btn) => {
-      btn.addEventListener('click', () => window.MLPortal.openAlgorithm(btn.getAttribute('data-open-algo')));
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.MLPortal.openAlgorithm(btn.getAttribute('data-open-algo'));
+      });
     });
   }
 

@@ -26,7 +26,7 @@ if (badShadows.length || badGradients.length || badFilters.length) {
 const jsContent = fs.readFileSync(path.join(__dirname, '../js/education.js'), 'utf8');
 
 const mockWindow = {
-  selectAlgo: () => {}
+  selectAlgo: () => { }
 };
 
 function createMockElement(id = '') {
@@ -36,13 +36,13 @@ function createMockElement(id = '') {
     textContent: '',
     style: {},
     classList: {
-      add: () => {},
-      remove: () => {}
+      add: () => { },
+      remove: () => { }
     },
-    addEventListener: () => {},
+    addEventListener: () => { },
     querySelectorAll: () => [],
     querySelector: () => null,
-    appendChild: () => {}
+    appendChild: () => { }
   };
 }
 
@@ -50,19 +50,19 @@ const mockDocument = {
   getElementById: (id) => createMockElement(id),
   createElement: () => createMockElement(),
   body: {
-    appendChild: () => {},
-    removeChild: () => {}
+    appendChild: () => { },
+    removeChild: () => { }
   }
 };
 
 const context = vm.createContext({
   window: mockWindow,
   document: mockDocument,
-  renderMathInElement: () => {},
-  Prism: { highlightAllUnder: () => {} },
+  renderMathInElement: () => { },
+  Prism: { highlightAllUnder: () => { } },
   console: console,
   navigator: { clipboard: { writeText: () => Promise.resolve() } },
-  setTimeout: () => {}
+  setTimeout: () => { }
 });
 
 vm.runInContext(jsContent, context);
@@ -73,11 +73,21 @@ const renderEducationSection = mockWindow.renderEducationSection;
 const expectedAlgos = [
   'linear_reg', 'logistic_reg', 'svm', 'knn', 'naive_bayes',
   'decision_tree', 'random_forest', 'gradient_boosting',
-  'neural_net', 'kmeans', 'pca'
+  'neural_net', 'kmeans', 'pca',
+  // Foundations (Batch 1)
+  'what-is-a-model', 'loss-functions', 'gradient-descent', 'optimizers', 'overfitting-underfitting',
+  // Regression & Regularization (Batch 2)
+  'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression', 'elastic-net',
+  // Classification (Batch 3)
+  'decision-boundaries', 'kernel-trick',
+  // Ensembles (Batch 4)
+  'bagging', 'adaboost',
+  // Unsupervised & Manifolds (Batch 5)
+  'dbscan', 't-sne'
 ];
 
 console.log(`\n2. Algorithm Coverage (EDUCATION_DATA):`);
-console.log(`- Total algorithms defined: ${Object.keys(EDUCATION_DATA).length} / 11`);
+console.log(`- Total algorithms defined: ${Object.keys(EDUCATION_DATA).length} (expected at least ${expectedAlgos.length})`);
 
 let allSectionsValid = true;
 let allHandTracesValid = true;
@@ -117,10 +127,10 @@ expectedAlgos.forEach(algoId => {
   }
 });
 
-console.log(`- All 7 structured sections present in all 11 algorithms: ${allSectionsValid ? '✓' : 'FAILED'}`);
-console.log(`- Hand-trace walkthroughs present in all 11 algorithms: ${allHandTracesValid ? '✓' : 'FAILED'}`);
+console.log(`- All 7 structured sections present in all ${expectedAlgos.length} algorithms: ${allSectionsValid ? '✓' : 'FAILED'}`);
+console.log(`- Hand-trace walkthroughs present in all ${expectedAlgos.length} algorithms: ${allHandTracesValid ? '✓' : 'FAILED'}`);
 
-// 3. Test HTML rendering for all 11 algorithms
+// 3. Test HTML rendering for all algorithms
 console.log(`\n3. Render HTML Verification:`);
 let renderErrors = 0;
 expectedAlgos.forEach(algoId => {
@@ -128,7 +138,7 @@ expectedAlgos.forEach(algoId => {
     let renderedHTML = '';
     mockDocument.getElementById = (id) => {
       const el = createMockElement(id);
-      if (id === 'educationSection') {
+      if (id === 'educationSection' || id === 'labEducationSection') {
         Object.defineProperty(el, 'innerHTML', {
           set(val) { renderedHTML = val; },
           get() { return renderedHTML; }

@@ -44,6 +44,19 @@
     const canvas = document.getElementById('labCanvas');
     if (!def || !canvas) return;
     def.render(canvas, activeState, { setMetrics: renderMetrics });
+
+    const countBadge = document.getElementById('labPointCount');
+    if (countBadge) {
+      if (Array.isArray(activeState.points)) {
+        countBadge.textContent = `${activeState.points.length} pts`;
+      } else if (Array.isArray(activeState.trainPoints)) {
+        countBadge.textContent = `${activeState.trainPoints.length} pts`;
+      } else if (typeof activeState.startX === 'number' && typeof activeState.startY === 'number') {
+        countBadge.textContent = `(${activeState.startX.toFixed(1)}, ${activeState.startY.toFixed(1)})`;
+      } else {
+        countBadge.textContent = '';
+      }
+    }
   }
 
   function syncControlsUI(def) {
@@ -127,6 +140,10 @@
               <div class="lab-canvas-wrap">
                 <canvas id="labCanvas" aria-label="${escapeHtml(meta.title)} interactive canvas"></canvas>
               </div>
+              <div class="canvas-footer" style="margin-top:10px;">
+                <span id="labCanvasHintText">${escapeHtml(def.hint || 'Use interactive controls and drag points on canvas')}</span>
+                <span class="coord-readout" id="labCoordReadout">x: 0.00, y: 0.00</span>
+              </div>
             </div>
             <div class="metrics-grid" id="labMetrics" style="margin-top:14px;"></div>
           </div>
@@ -136,6 +153,24 @@
               <h2 class="section-label">Controls</h2>
               ${controlsHtml}
             </div>
+
+            ${
+              def.pointControls
+                ? `
+              <div class="panel-card" id="labPointControlsCard">
+                <div class="card-header-row compact-row">
+                  <h2 class="section-label">${escapeHtml(def.pointControls.label || 'Data Points')}</h2>
+                  <span class="pill-badge" id="labPointCount"></span>
+                </div>
+                <div class="btn-group" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
+                  ${def.pointControls.addBatchLabel ? `<button type="button" class="btn btn-sm" id="labAddPointsBtn">${escapeHtml(def.pointControls.addBatchLabel)}</button>` : ''}
+                  ${def.pointControls.addOutlier || def.addOutlier ? `<button type="button" class="btn btn-sm" id="labAddOutlierBtn">+ Add Outlier</button>` : ''}
+                  <button type="button" class="btn btn-sm" id="labResetDataBtn">${escapeHtml(def.pointControls.resetLabel || 'Reset Points')}</button>
+                </div>
+              </div>
+            `
+                : ''
+            }
 
             ${
               def.breakIt
@@ -170,6 +205,8 @@
             <div class="studio-path-chips">${navChips(meta.next, '&rarr;') || '<span class="studio-path-none">Explore the Gallery</span>'}</div>
           </div>
         </div>
+
+        <section class="education-section" id="labEducationSection" aria-label="Algorithm Theory &amp; Reference Guide" style="margin-top:32px;"></section>
       </div>
     `;
 
@@ -191,6 +228,9 @@
         activeState[cid] = el.tagName === 'SELECT' ? el.value : Number(el.value);
         const valEl = document.getElementById('lab-val-' + cid);
         if (valEl) valEl.textContent = String(activeState[cid]);
+        if (typeof def.onControlChange === 'function') {
+          def.onControlChange(activeState, cid, activeState[cid]);
+        }
         redraw();
       });
     });
@@ -223,13 +263,144 @@
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
         activeState = defaultsFor(def);
+        if (typeof def.resetPoints === 'function') def.resetPoints(activeState);
         syncControlsUI(def);
         if (banner) banner.classList.add('hidden');
         redraw();
       });
     }
 
+    // Canvas Point Interactions (Drag Points / Surface Clicks)
+    const canvas = document.getElementById('labCanvas');
+    const coordEl = document.getElementById('labCoordReadout');
+    const bounds = def.bounds || { xMin: -4, xMax: 4, yMin: -4, yMax: 4 };
+    let dragTarget = null;
+
+    function canvasToMath(clientX, clientY) {
+      if (!canvas || !canvas.getBoundingClientRect) return { x: 0, y: 0 };
+      const rect = canvas.getBoundingClientRect();
+      const rw = rect.width || 640;
+      const rh = rect.height || 400;
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const clampedPx = Math.max(0, Math.min(rw, px));
+      const clampedPy = Math.max(0, Math.min(rh, py));
+      const x = bounds.xMin + (clampedPx / rw) * (bounds.xMax - bounds.xMin);
+      const y = bounds.yMin + ((rh - clampedPy) / rh) * (bounds.yMax - bounds.yMin);
+      return { x, y };
+    }
+
+    function mathToCanvasPx(mx, my) {
+      if (!canvas || !canvas.getBoundingClientRect) return { px: 0, py: 0 };
+      const rect = canvas.getBoundingClientRect();
+      const rw = rect.width || 640;
+      const rh = rect.height || 400;
+      const px = ((mx - bounds.xMin) / (bounds.xMax - bounds.xMin)) * rw;
+      const py = rh - ((my - bounds.yMin) / (bounds.yMax - bounds.yMin)) * rh;
+      return { px, py };
+    }
+
+    if (canvas && canvas.addEventListener) {
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const rect = canvas.getBoundingClientRect();
+        const mouse = { px: e.clientX - rect.left, py: e.clientY - rect.top };
+        const pt = canvasToMath(e.clientX, e.clientY);
+        if (typeof def.findDraggable === 'function') {
+          const hit = def.findDraggable(activeState, pt, mathToCanvasPx, mouse);
+          if (hit) {
+            dragTarget = hit;
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            canvas.style.cursor = 'grabbing';
+            e.preventDefault();
+            return;
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mouse = { px: e.clientX - rect.left, py: e.clientY - rect.top };
+        const pt = canvasToMath(e.clientX, e.clientY);
+        if (coordEl) coordEl.textContent = `x: ${pt.x.toFixed(2)}, y: ${pt.y.toFixed(2)}`;
+
+        if (dragTarget && typeof def.onDrag === 'function') {
+          def.onDrag(activeState, dragTarget, pt);
+          syncControlsUI(def);
+          redraw();
+        } else if (typeof def.findDraggable === 'function') {
+          const hover = def.findDraggable(activeState, pt, mathToCanvasPx, mouse);
+          canvas.style.cursor = hover ? 'grab' : 'default';
+        }
+      });
+
+      const endDrag = (e) => {
+        if (dragTarget) {
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          dragTarget = null;
+          canvas.style.cursor = 'default';
+          redraw();
+        }
+      };
+
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      canvas.addEventListener('click', (e) => {
+        if (dragTarget) return;
+        const pt = canvasToMath(e.clientX, e.clientY);
+        if (typeof def.onCanvasClick === 'function') {
+          def.onCanvasClick(activeState, pt);
+          redraw();
+        }
+      });
+
+      canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+    }
+
+    const addPointsBtn = document.getElementById('labAddPointsBtn');
+    if (addPointsBtn) {
+      addPointsBtn.addEventListener('click', () => {
+        if (typeof def.addPointsBatch === 'function') {
+          def.addPointsBatch(activeState);
+          syncControlsUI(def);
+          redraw();
+        }
+      });
+    }
+
+    const resetDataBtn = document.getElementById('labResetDataBtn');
+    if (resetDataBtn) {
+      resetDataBtn.addEventListener('click', () => {
+        if (typeof def.resetPoints === 'function') {
+          def.resetPoints(activeState);
+          syncControlsUI(def);
+          redraw();
+        }
+      });
+    }
+
+    const addOutlierBtn = document.getElementById('labAddOutlierBtn');
+    if (addOutlierBtn) {
+      addOutlierBtn.addEventListener('click', () => {
+        if (typeof def.addOutlierAction === 'function') {
+          def.addOutlierAction(activeState);
+          syncControlsUI(def);
+          redraw();
+        }
+      });
+    }
+
     requestAnimationFrame(redraw);
+
+    if (typeof window.renderEducationSection === 'function') {
+      const eduSec = document.getElementById('labEducationSection');
+      if (eduSec) {
+        window.renderEducationSection(id, eduSec);
+      }
+    }
   }
 
   window.addEventListener('resize', () => {

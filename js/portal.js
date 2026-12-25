@@ -65,17 +65,35 @@
     applySurface(savedSurface || 'soft');
   }
 
-  function parseRouteFromLocation() {
-    const clean = (window.location.hash || '').replace(/^#\/?/, '');
+  function parseRouteFromLocation(hashOverride) {
+    const raw = typeof hashOverride === 'string' ? hashOverride : (window.location && window.location.hash ? window.location.hash : '');
+    const clean = raw.replace(/^#\/?/, '');
     const parts = clean.split('/');
     const head = (parts[0] || '').split('?')[0].toLowerCase();
     if (head === 'lab' && parts[1]) {
       return { view: 'lab', labId: parts[1] };
     }
+    if ((head === 'algo' || head === 'algorithm') && parts[1]) {
+      const match = window.MLCatalog ? (window.MLCatalog.getById(parts[1]) || window.MLCatalog.getByStudioId(parts[1])) : null;
+      if (match) {
+        if (match.mode === 'studio' && match.studioId) return { view: 'studio', studioId: match.studioId, labId: null };
+        return { view: 'lab', labId: match.id };
+      }
+    }
+    // Direct algorithm ID support: e.g. #what-is-a-model, #polynomial-regression, #dbscan
+    if (window.MLCatalog) {
+      const match = window.MLCatalog.getById(head) || window.MLCatalog.getByStudioId(head);
+      if (match) {
+        if (match.mode === 'studio' && match.studioId) {
+          return { view: 'studio', studioId: match.studioId, labId: null };
+        }
+        return { view: 'lab', labId: match.id };
+      }
+    }
     if (VALID_VIEWS.includes(head) && head !== 'lab') {
       return { view: head, labId: null };
     }
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(window.location && window.location.search ? window.location.search : '');
     if (params.has('algo') || params.has('preset') || params.has('duel')) {
       return { view: 'studio', labId: null };
     }
@@ -111,6 +129,10 @@
 
     if (target === 'studio') {
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    } else if (target === 'path') {
+      if (window.MLPages && typeof window.MLPages.renderLearningPath === 'function') {
+        window.MLPages.renderLearningPath();
+      }
     }
 
     window.dispatchEvent(new CustomEvent('mlas:view-change', { detail: { view: target } }));
@@ -128,6 +150,12 @@
     }
   }
 
+  function openLab(labId) {
+    state.labId = labId;
+    setView('lab');
+    if (window.MLLabRunner) window.MLLabRunner.openLab(labId);
+  }
+
   function openAlgorithm(algoId) {
     if (!window.MLCatalog) return;
     const item = window.MLCatalog.getById(algoId) || window.MLCatalog.getByStudioId(algoId);
@@ -138,9 +166,7 @@
     if (item.mode === 'studio' && item.studioId) {
       openStudio(item.studioId);
     } else {
-      state.labId = item.id;
-      setView('lab');
-      if (window.MLLabRunner) window.MLLabRunner.openLab(item.id);
+      openLab(item.id);
     }
   }
 
@@ -274,6 +300,8 @@
         state.labId = r.labId;
         setView('lab', { skipHash: true });
         if (window.MLLabRunner) window.MLLabRunner.openLab(r.labId);
+      } else if (r.view === 'studio' && r.studioId) {
+        openStudio(r.studioId);
       } else {
         setView(r.view, { skipHash: true });
       }
@@ -300,6 +328,8 @@
       state.labId = r.labId;
       setView('lab', { skipHash: true, keepScroll: true });
       if (window.MLLabRunner) window.MLLabRunner.openLab(r.labId);
+    } else if (r.view === 'studio' && r.studioId) {
+      openStudio(r.studioId);
     } else {
       setView(r.view, { skipHash: true, keepScroll: true });
     }
@@ -309,11 +339,13 @@
     setView,
     openStudio,
     openAlgorithm,
+    openLab,
     openGalleryWithFilter,
     openSearch,
     closeSearch,
     applyTheme,
     applySurface,
+    parseRouteFromLocation,
     getState: () => ({ ...state })
   };
 
