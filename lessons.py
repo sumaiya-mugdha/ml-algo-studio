@@ -2,7 +2,6 @@
 import math
 
 import numpy as np
-from sklearn.cluster import DBSCAN
 
 
 def table(title, plots, **columns):
@@ -306,10 +305,27 @@ def clusters(x, y, p, model):
 
 
 def density(x,y,p,model):
-    data = np.column_stack([x,y])
+    if p["eps"] <= 0 or type(p["minPts"]) is not int or p["minPts"] < 1:
+        raise ValueError("Use a positive radius and a positive integer neighbor count.")
     distance = np.hypot(x[:,None]-x, y[:,None]-y)
-    counts = (distance <= p["eps"]).sum(axis=1)
-    labels = DBSCAN(eps=p["eps"], min_samples=p["minPts"]).fit_predict(data)
+    nearby = distance <= p["eps"]
+    counts = nearby.sum(axis=1)
+    core = counts >= p["minPts"]
+    labels = np.full(len(x), -1)
+    cluster = 0
+    for seed in np.flatnonzero(core):
+        if labels[seed] >= 0:
+            continue
+        labels[seed] = cluster
+        queue = [seed]
+        while queue:
+            i = queue.pop()
+            # Border points join the first cluster that reaches them.
+            # Only core points can extend the neighborhood.
+            new = nearby[i] & (labels < 0)
+            labels[new] = cluster
+            queue.extend(np.flatnonzero(new & core))
+        cluster += 1
     role = np.where(counts>=p["minPts"], "Core", np.where(labels<0,"Noise","Border"))
     return table("Each point counts itself · cluster −1 means noise",
                  [["x","y"],["row","neighbors"]], row=np.arange(len(x))+1,

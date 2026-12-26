@@ -31,58 +31,79 @@
     return '<figure><figcaption>'+heading+'</figcaption><svg viewBox="0 0 408 224" role="img" aria-label="'+heading+'">'+svg+'</svg></figure>';
   }
 
-  function display(host, result, focus, onSelect) {
+  function display(host, result, focus, onSelect, source='Python · FastAPI') {
     const {columns,rows,plots}=result;
-    const previous=host.querySelector('.xl-scroll');
-    const scroll=previous?.scrollTop||0;
-    const active=host.contains(document.activeElement);
-    const html=rows.map((row,i)=>'<tr data-index="'+i+'"><td><button type="button" aria-label="Select row '+(i+1)+'">'+(i+1)+'</button></td>'+
-      row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
-    host.innerHTML='<div class="live-heading"><h2>Explore the numbers</h2><span>Python · FastAPI</span></div>'+
-      '<p>'+esc(result.title)+'</p><div class="live-plots">'+plot(result,plots[0],'var(--accent)')+plot(result,plots[1],'var(--success)')+
-      '</div><p class="live-selected"></p><div class="xl-scroll" tabindex="0"><table><thead><tr><th>Row</th>'+
-      columns.map(c=>'<th>'+name(c)+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div>';
+    const signature=JSON.stringify([columns,rows.length]);
+    if(!host.querySelector('tbody') || signature!==host.signature){
+      const html=rows.map((row,i)=>'<tr data-index="'+i+'"><td><button type="button" aria-label="Select row '+(i+1)+'">'+(i+1)+'</button></td>'+
+        row.map(()=>'<td></td>').join('')+'</tr>').join('');
+      Playback.patch(host,'<div class="live-heading"><h2>Explore the numbers</h2><span></span></div>'+
+        '<p></p><div class="live-plots"></div><p class="live-selected"></p>'+
+        '<div class="xl-scroll" tabindex="0"><table><thead><tr><th>Row</th>'+
+        columns.map(c=>'<th>'+name(c)+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div>');
+      host.signature=signature;
+    }
     const area=host.querySelector('.xl-scroll');
-    area.scrollTop=scroll;
+    const tbody=area.querySelector('tbody');
+    const put=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+    put(host.querySelector('.live-heading span'),source);
+    put(host.querySelector('.live-heading + p'),result.title);
+    Playback.patch(host.querySelector('.live-plots'),plot(result,plots[0],'var(--accent)')+plot(result,plots[1],'var(--success)'));
+    rows.forEach((row,i)=>{
+      const cells=tbody.rows[i].cells;
+      row.forEach((v,j)=>put(cells[j+1],format(v)));
+    });
     function select(i, jump) {
       host.selected=i;
-      host.querySelectorAll('[data-index]').forEach(node=>{
+      host.querySelectorAll('[aria-selected=true],.marked,[data-index=\"'+i+'\"]').forEach(node=>{
         const chosen=Number(node.dataset.index)===i;
         if(node.tagName==='TR')node.setAttribute('aria-selected',String(chosen));
         else node.classList.toggle('marked',chosen);
       });
       host.querySelector('.live-selected').textContent='Row '+(i+1)+' · '+rows[i].map((v,k)=>columns[k].replaceAll('_',' ')+' '+format(v)).join('   ·   ');
-      const row=area.querySelectorAll('tbody tr')[i];
-      if(jump || focus!=null || host.dataset.lesson==='logistic_reg') area.scrollTop=row.offsetTop-area.clientHeight/2;
-      if(active && !jump)row.querySelector('button').focus({preventScroll:true});
+      const row=tbody.rows[i];
+      if((jump || focus!=null) && (row.offsetTop<area.scrollTop+36 || row.offsetTop+row.offsetHeight>area.scrollTop+area.clientHeight)){
+        area.scrollTop=row.offsetTop-area.clientHeight/2;
+      }
+
     }
     host.pickRow=i=>{if(rows[i])select(i,true);};
     if(rows.length)select(Math.max(0,Math.min(focus??host.selected??0,rows.length-1)),false);
     host.onclick=e=>{
       const item=e.target.closest('[data-index]');
       if(!item)return;
+      if(host.hasAttribute('aria-busy'))return;
       const i=Number(item.dataset.index);
       select(i,item.tagName!=='TR');
       onSelect?.(i);
     };
   }
 
-  function run(host,topic,points,params,model={},focus,onSelect,after) {
+  function run(host,topic,points,params,model={},focus,onSelect,after,frame,source) {
     if(!host || host.closest('.portal-view.hidden, [hidden]'))return;
     const old=pending.get(host);
+    const body=JSON.stringify({points:pairs(points),params,model:model||{}});
+    if(old && host.dataset.lesson===topic && host.payload===body && !old.failed){
+      old.focus=focus;
+      if(focus!=null)host.pickRow?.(focus);
+      if(old.result && after)after(old.result);
+      return;
+    }
     clearTimeout(old?.timer);
     old?.controller.abort();
-    const request={controller:new AbortController()};
+    const request={controller:new AbortController(),focus};
     pending.set(host,request);
     if(host.dataset.lesson!==topic) {
       host.dataset.lesson=topic;
       host.selected=0;
       host.textContent='';
     }
-    const payload={points:pairs(points),params,model:model||{}};
-    const body=JSON.stringify(payload);
     host.payload=body;
-    host.refreshCode?.();
+    if(frame){
+      host.removeAttribute('aria-busy');
+      display(host,frame,focus,onSelect,source);
+      return;
+    }
     host.setAttribute('aria-busy','true');
     host.onclick=null;
     host.pickRow=null;
@@ -90,6 +111,7 @@
     request.timer=setTimeout(async()=>{
       try {
         const reply=await fetch('/lessons/'+topic,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:request.controller.signal});
+        if(!reply.ok)request.failed=true;
         if(reply.status>=500){
           if(pending.get(host)===request)host.textContent='Python could not calculate these results. Check the server log and retry.';
           return;
@@ -101,11 +123,13 @@
           host.textContent=typeof result.detail==='string'?result.detail:'Check the inputs.';
           return;
         }
-        display(host,result,focus,onSelect);
+        request.result=result;
+        display(host,result,request.focus,onSelect);
         after?.(result);
       } catch(e) {
         if(request.controller.signal.aborted)return;
-        host.innerHTML='<p>Live Python results need the FastAPI server. Run <code>python -m uvicorn api:app</code> in the project folder and open <a href="http://127.0.0.1:8000/">localhost:8000</a>.</p>';
+        request.failed=true;
+        host.innerHTML='<p>Start FastAPI to calculate this experiment. Run <code>python -m uvicorn api:app</code> in the project folder and open <a href="http://127.0.0.1:8000/">localhost:8000</a>.</p>';
       } finally {
         if(pending.get(host)===request)host.removeAttribute('aria-busy');
       }
@@ -149,7 +173,8 @@
     if(picker && picker.value!=='probe')host.selected=Number(picker.value)||0;
     const compact={...model};
     for(const key of ['lossHistory','accHistory','trails','supportIndices','assignments','accuracies'])delete compact[key];
-    run(host,state.algo,state.points,params,compact,null,select);
+    const frame=state.playbackSource && state.points.length && Playback.snapshot(state.algo,state.points,compact,params);
+    run(host,state.algo,state.points,params,compact,null,select,null,frame,state.playbackSource);
   }
-  window.LiveResults={run,lab,studio};
+  window.LiveResults={run,lab,studio,display};
 })();

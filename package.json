@@ -1,11 +1,11 @@
 
 {
   "name": "ml-algo-studio",
-  "version": "1.6.0",
+  "version": "1.8.0",
   "private": true,
   "description": "Interactive Machine Learning Algorithm Studio",
   "scripts": {
-    "test": "node tests/test_algorithms.js && node tests/test_portal_merge.js",
+    "test": "node tests/test_algorithms.js && node tests/test_portal_merge.js && node tests/test_playback.js",
     "audit": "node tests/audit_phase4.js",
     "check": "npm test && npm run audit"
   }

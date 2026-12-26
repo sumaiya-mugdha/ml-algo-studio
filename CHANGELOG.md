@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+- Added editable Pyodide programs, two reference examples and linked custom results in each of 28 lessons.
+- Added a separate, opt-in Docker and gVisor runner for trusted demonstrations.
+- Cached projected Gradient Descent steps and FastAPI training batches for Linear and Logistic Regression.
+- Preserved chart and table elements during playback. Added Previous to iterative Studio models and an interactive Linear Regression cost surface.
+- Replaced DBSCAN’s heavy import in the interactive calculation with explicit core-point expansion. Added tests against scikit-learn.
+
 ## What Changed and Why
 
 ### 1. Live Loss Curve and Query Probe Explanations (Borrowed & Adapted)

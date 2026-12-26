@@ -59,7 +59,9 @@
     const rows=points.concat(query?[query]:[]);
     const refresh=()=>{
       const chosen=select.value==='probe'?query:points[Number(select.value)];
-      stage.querySelector('.lr-figures').innerHTML=figures(model,chosen||points[0]);
+      const container=stage.querySelector('.lr-figures'), html=figures(model,chosen||points[0]);
+      if(root.Playback)root.Playback.patch(container,html);
+      else container.innerHTML=html;
     };
     if(select.source!==points || select.options.length!==rows.length || select.hasProbe!==!!query){
       const previous=select.source===points?select.chosen:null;

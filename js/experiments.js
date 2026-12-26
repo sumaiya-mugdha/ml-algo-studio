@@ -85,6 +85,7 @@
   const button = (id,text) => '<button type="button" class="btn btn-sm" id="'+id+'">'+text+'</button>';
   const input = (id,title,v) => '<label>'+title+'<input type="number" step="any" min="-10000" max="10000" required id="'+id+'" value="'+v+'"></label>';
   const table = (headers,id) => '<div class="xl-scroll" tabindex="0"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody id="'+id+'"></tbody></table></div>';
+  const update=(node,html)=>root.Playback?root.Playback.patch(node,html):node.innerHTML=html;
   function coords(el,e) {
     const box=el.querySelector('svg').getBoundingClientRect();
     return [(e.clientX-box.left)*500/box.width,(e.clientY-box.top)*500/box.width];
@@ -180,9 +181,9 @@
       for(const r of d.rows) graph+=line(X(r.x),Y(r.y),X(r.x),Y(r.prediction),highlight(r),'4 3');
       for(const r of d.rows) graph+=dot(r,X(r.x),Y(r.y));
       if(p) graph+=label(X(p.x),Y(p.y)-11,'#'+p.id);
-      $('Plot').innerHTML=svg(graph,324,'Editable points, prediction line and signed errors');
-      $('Rows').innerHTML=d.rows.map(r=>'<tr data-id="'+r.id+'" aria-selected="'+(r.id===selected)+'"><td><button type="button">#'+r.id+'</button></td>'+
-        [r.x,r.y,r.prediction,r.error,Math.abs(r.error),sq(r.error),r.z].map(v=>'<td>'+fmt(v,4)+'</td>').join('')+'<td>'+r.flag+'</td></tr>').join('');
+      update($('Plot'),svg(graph,324,'Editable points, prediction line and signed errors'));
+      update($('Rows'),d.rows.map(r=>'<tr data-id="'+r.id+'" aria-selected="'+(r.id===selected)+'"><td><button type="button">#'+r.id+'</button></td>'+
+        [r.x,r.y,r.prediction,r.error,Math.abs(r.error),sq(r.error),r.z].map(v=>'<td>'+fmt(v,4)+'</td>').join('')+'<td>'+r.flag+'</td></tr>').join(''));
       $('Flag').textContent=p?'#'+p.id+' · '+p.flag+' · value '+fmt(p.value)+' · '+(d.sd?'z = ('+fmt(p.value)+' − '+fmt(d.mu)+') / '+fmt(d.sd)+' ≈ '+fmt(p.z)+' · '+fmt(Math.abs(p.z))+' standard deviations '+(p.z>0?'above the mean':p.z<0?'below the mean':'from the mean'):'All values equal'):'No values yet.';
       if(!p){for(const id of ['Z','Box','Stats','Fences']) $(id).textContent='';return;}
       const left=Math.min(d.low,d.mu-3*d.sd,...d.rows.map(r=>r.value));
@@ -202,12 +203,12 @@
         const u=x(d.mu+i*d.sd);
         guides+=line(u,26,u,height-10,i===0?blue:grid,'4 3')+label(u,17,i===0?'μ':i+'σ');
       }
-      $('Z').innerHTML=svg(guides+zChart,height,'Observed values and population standard deviations');
+      update($('Z'),svg(guides+zChart,height,'Observed values and population standard deviations'));
       let shape=line(x(d.min),52,x(d.max),52)+
         '<rect x="'+x(d.q1)+'" y="34" width="'+(x(d.q3)-x(d.q1))+'" height="36" fill="var(--accent-tint)" stroke="'+blue+'"/>';
       for(const v of [d.min,d.max,d.median]) shape+=line(x(v),33,x(v),71,blue);
       for(const v of [d.low,d.high]) shape+=line(x(v),20,x(v),84,red,'5 4');
-      $('Box').innerHTML=svg(shape+box,height+50,'Box plot with quartiles, whiskers and dashed fences');
+      update($('Box'),svg(shape+box,height+50,'Box plot with quartiles, whiskers and dashed fences'));
       $('Stats').textContent='Mean '+fmt(d.mu)+' · σ '+fmt(d.sd)+'. Flag when |z| ≥ 3. '+(!d.sd?'All values equal. No z-score.':points.length<10?'With fewer than 10 points, a population z-score cannot reach 3.':'');
       $('Fences').textContent='Q1 '+fmt(d.q1)+' · Median '+fmt(d.median)+' · Q3 '+fmt(d.q3)+' · IQR '+fmt(d.q3-d.q1)+'. Outside '+fmt(d.low)+' to '+fmt(d.high)+' is flagged (1.5 × IQR). '+(d.low===d.high?'The box collapses because IQR = 0.':'Whiskers end at in-range observations.');
     }
@@ -259,7 +260,7 @@
         <p id="xlUpdate"></p>
       </section>
       <section class="xl-card"><h2>Loss and learning rate by step</h2>
-        <p>Choose a row or a position on the chart to return to a step. Changing the rate keeps the past and replaces future steps.</p>
+        <p>Choose a row or a position on the chart to return to a step. The chart includes projected steps. Changing the rate keeps the past and replaces future steps.</p>
         <div id="xlHistory"></div>
         ${table(['Step','η used','w','b','J'],'xlRows')}
       </section>`;
@@ -305,12 +306,24 @@
       }
       const axes=line(88,172,414,172)+line(250,20,250,325)+label(428,176,'w')+label(250,14,'b')+
         label(100,193,fmt(-radius,1))+label(400,193,fmt(radius,1));
-      $('Map').innerHTML=svg(contour+axes+marker(map,steps),340,'Contour view of w and b');
-      $('Bowl').innerHTML=svg('<g opacity=".48">'+bowl+'</g>'+line(250,224,250,38,'currentColor','4 4')+
+      update($('Map'),svg(contour+axes+marker(map,steps),340,'Contour view of w and b'));
+      update($('Bowl'),svg('<g opacity=".48">'+bowl+'</g>'+line(250,224,250,38,'currentColor','4 4')+
         label(250,28,'J')+label(...project(descent(radius*1.11,0)),'w')+label(...project(descent(0,radius*1.11)),'b')+
-        marker(project,steps),340,'Projected 3D loss bowl with descent path');
+        marker(project,steps),340,'Projected 3D loss bowl with descent path'));
     }
+    function forecast(){
+      // Extend the current path once. Rewinding preserves the rate used at each step.
+      while(history.length<=80 && $('Rate').checkValidity()){
+        const last=history.at(-1);
+        if(Math.hypot(last.w,3.6*last.b)<1e-6)break;
+        const next=advance(last,+$('Rate').value);
+        if(!Number.isFinite(next.j)||next.j>1e12)break;
+        history.push(next);
+      }
+    }
+    let lastTable;
     function draw(){
+      forecast();
       const steps=history.slice(0,i+1),p=current(),state=status(steps);
       const rate=+$('Rate').value,valid=$('Rate').checkValidity();
       window.LiveResults?.run(document.getElementById('labResults'),'gradient-descent',[],
@@ -337,21 +350,22 @@
         label(80,222,'0')+label(470,222,'Step '+(history.length-1),'end')+
         path(history.map(loss),blue)+path(history.map(rates).slice(1),green)+
         line(x(i),12,x(i),202,'currentColor','4 4')+circle(...loss(p,i),5,blue)+(i?circle(...rates(p,i),5,green):'');
-      $('History').innerHTML=svg(chart,232,'Loss and rate at each recorded step');
-      $('Rows').innerHTML=history.map((p,j)=>'<tr data-step="'+j+'" aria-selected="'+(j===i)+'"><td><button type="button">'+j+'</button></td>'+
-        [p.rate,p.w,p.b,p.j].map(v=>'<td>'+fmt(v,6)+'</td>').join('')+'</tr>').join('');
+      update($('History'),svg(chart,232,'Loss and rate at each recorded step'));
+      const tableKey=JSON.stringify(history);
+      if(tableKey!==lastTable){
+        lastTable=tableKey;
+        update($('Rows'),history.map((p,j)=>'<tr data-step="'+j+'" aria-selected="'+(j===i)+'"><td><button type="button">'+j+'</button></td>'+
+        [p.rate,p.w,p.b,p.j].map(v=>'<td>'+fmt(v,6)+'</td>').join('')+'</tr>').join(''));
+      }else{
+        $('Rows').querySelector('[aria-selected=true]')?.setAttribute('aria-selected','false');
+        $('Rows').children[i].setAttribute('aria-selected','true');
+      }
       const row=$('Rows').children[i],scroller=$('Rows').closest('.xl-scroll');
       scroller.scrollTop+=row.getBoundingClientRect().top-scroller.getBoundingClientRect().top-76;
     }
     function seek(n){
       n=Math.max(0,Math.min(80,n));
-      while(history.length<=n && $('Rate').checkValidity()){
-        const p=history.at(-1);
-        if(Math.hypot(p.w,3.6*p.b)<1e-6)break;
-        const next=advance(p,+$('Rate').value);
-        if(!Number.isFinite(next.j)||next.j>1e12)break;
-        history.push(next);
-      }
+      forecast();
       i=Math.min(n,history.length-1);
       if(history[i+1])$('Rate').value=history[i+1].rate;
       draw();
@@ -372,7 +386,7 @@
       set(limit((x-250)*radius/145),limit((172-y)*radius/145));
     };
     $('Rate').oninput=()=>{pause();history.length=i+1;draw();};
-    $('Speed').onchange=pause;
+    $('Speed').onchange=()=>{if(timer){pause();$('Play').onclick();}};
     $('Prev').onclick=()=>{pause();seek(i-1);};
     $('Next').onclick=()=>{pause();seek(i+1);};
     $('Seek').oninput=e=>{pause();seek(+e.target.value);};

@@ -1,7 +1,7 @@
 /**
  * ML Algo Studio — Educational Layer Module
  * Renders textbook-quality mathematical theory, hand-traces, code blocks,
- * complexity analyses, and experiment breakdowns for all 11 algorithms.
+ * complexity analyses, and experiment breakdowns for all 28 algorithms.
  */
 
 (function () {
@@ -86,7 +86,13 @@
       ],
       "code": {
         "filename": "activation_functions.py",
-        "snippet": "import numpy as np\n\ndef evaluate(x):\n    x = np.asarray(x, dtype=float)\n    a = np.exp(-np.logaddexp(0, -x))\n    sigmoid_slope = a * (1 - a)\n    relu = np.maximum(0, x)\n    relu_slope = np.where(x == 0, np.nan, (x > 0).astype(float))\n    return a, sigmoid_slope, relu, relu_slope\n\ncurves = evaluate([-2, 0, 2])"
+        snippet: `from math import exp
+for z in [-2, 0, 2]:
+    t = exp(-abs(z))
+    p = 1/(1+t) if z >= 0 else t/(1+t)
+    print(z, "sigmoid", p, "slope", p*(1-p))
+    print(z, "ReLU", max(0,z), "slope", None if z == 0 else int(z > 0))`,
+        numpy: "import numpy as np\n\ndef evaluate(x):\n    x = np.asarray(x, dtype=float)\n    a = np.exp(-np.logaddexp(0, -x))\n    sigmoid_slope = a * (1 - a)\n    relu = np.maximum(0, x)\n    relu_slope = np.where(x == 0, np.nan, (x > 0).astype(float))\n    return a, sigmoid_slope, relu, relu_slope\n\ncurves = evaluate([-2, 0, 2])"
       },
       "complexity": [
         {
@@ -182,7 +188,16 @@
       ],
       "code": {
         "filename": "perceptron.py",
-        "snippet": "import numpy as np\n\ndef predict(X, w, b):\n    scores = np.asarray(X) @ w + b\n    return scores, (scores >= 0).astype(int)\n\ndef train_epoch(X, targets, w, b, rate):\n    w = np.array(w, dtype=float)\n    for x, target in zip(np.asarray(X), targets):\n        error = target - int(x @ w + b >= 0)\n        w += rate * error * x\n        b += rate * error\n    return w, b\n\nX = [[0,0], [0,1], [1,0], [1,1]]\nscores, labels = predict(X, [1,1], -1.4)"
+        snippet: `# One pass through the AND gate
+w1 = w2 = b = 0
+for x,y,target in [(0,0,0), (0,1,0), (1,0,0), (1,1,1)]:
+    prediction = int(w1*x + w2*y + b >= 0)
+    error = target - prediction
+    w1 += error*x
+    w2 += error*y
+    b += error
+    print(x,y,"weights",w1,w2,b)`,
+        numpy: "import numpy as np\n\ndef predict(X, w, b):\n    scores = np.asarray(X) @ w + b\n    return scores, (scores >= 0).astype(int)\n\ndef train_epoch(X, targets, w, b, rate):\n    w = np.array(w, dtype=float)\n    for x, target in zip(np.asarray(X), targets):\n        error = target - int(x @ w + b >= 0)\n        w += rate * error * x\n        b += rate * error\n    return w, b\n\nX = [[0,0], [0,1], [1,0], [1,1]]\nscores, labels = predict(X, [1,1], -1.4)"
       },
       "complexity": [
         {
@@ -278,6 +293,16 @@
       ],
       "code": {
         "filename": "backpropagation.py",
+        numpy: `import numpy as np
+# Each example contributes to the mean half-squared loss.
+x = np.array([0.2, 0.8, 1.2])
+w1, w2 = 0.8, 1.0
+hidden = 1 / (1 + np.exp(-w1*x))
+out = 1 / (1 + np.exp(-w2*hidden))
+delta = (out - 0.9)*out*(1-out)
+dw2 = np.mean(delta*hidden)
+dw1 = np.mean(delta*w2*hidden*(1-hidden)*x)
+print("Gradients", dw1, dw2)`,
         "snippet": "from math import exp\n\ndef forward_backward(x, w1, w2, depth, target=0.9):\n    weights = [w1] + [w2] * (depth - 1)\n    values = [x]\n    for w in weights:\n        values.append(1 / (1 + exp(-w * values[-1])))\n    grad = values[-1] - target\n    loss = 0.5 * grad**2\n    dw = [0.0] * depth\n    for i in reversed(range(depth)):\n        out = values[i + 1]\n        delta = grad * out * (1 - out)\n        dw[i] = delta * values[i]\n        grad = delta * weights[i]\n    return loss, dw[0], sum(dw[1:])\n\nloss, dw1, dw2 = forward_backward(1.2, 0.8, 1.0, 2)"
       },
       "complexity": [
@@ -374,7 +399,14 @@
       ],
       "code": {
         "filename": "attention.py",
-        "snippet": "import numpy as np\n\ndef attend(scores, values, temperature=1.0):\n    if temperature <= 0:\n        raise ValueError(\"Temperature must be positive\")\n    scores = np.asarray(scores, float)\n    scaled = (scores - scores.max()) / temperature\n    weights = np.exp(scaled)\n    weights /= weights.sum()\n    output = weights @ np.asarray(values)\n    return weights, output\n\nscores = [0.2, 3.1, 0.9, 0.1, 1.0, 1.4, 0.8, 2.4]\n# Illustrative scalar values for the eight tokens\nweights, output = attend(scores, [1, 2, 0, 1, 3, 1, 0, 2])"
+        snippet: `from math import exp
+scores, values = [0.2, 3.1, 1], [1, 2, 3]
+for temperature in [0.5, 1, 2]:
+    shifted = [exp((s-max(scores))/temperature) for s in scores]
+    weights = [v/sum(shifted) for v in shifted]
+    context = sum(w*v for w,v in zip(weights,values))
+    print(temperature, weights, context)`,
+        numpy: "import numpy as np\n\ndef attend(scores, values, temperature=1.0):\n    if temperature <= 0:\n        raise ValueError(\"Temperature must be positive\")\n    scores = np.asarray(scores, float)\n    scaled = (scores - scores.max()) / temperature\n    weights = np.exp(scaled)\n    weights /= weights.sum()\n    output = weights @ np.asarray(values)\n    return weights, output\n\nscores = [0.2, 3.1, 0.9, 0.1, 1.0, 1.4, 0.8, 2.4]\n# Illustrative scalar values for the eight tokens\nweights, output = attend(scores, [1, 2, 0, 1, 3, 1, 0, 2])"
       },
       "complexity": [
         {
@@ -488,7 +520,26 @@
       ],
       code: {
         filename: 'linear_regression.py',
-        snippet: `import numpy as np
+        snippet: `def fit_line(points):
+    # The regression line goes through the sample means.
+    n = len(points)
+    mean_x = sum(x for x, y in points) / n
+    mean_y = sum(y for x, y in points) / n
+    numerator = denominator = 0.0
+    for x, y in points:
+        numerator += (x - mean_x) * (y - mean_y)
+        denominator += (x - mean_x) ** 2
+    # For constant x, choose a horizontal solution.
+    w = numerator / denominator if denominator else 0.0
+    return w, mean_y - w * mean_x
+
+points = [(1, 2), (2, 3), (3, 5), (4, 6)]
+w, b = fit_line(points)
+errors = [y - (w * x + b) for x, y in points]
+print("w, b", w, b)
+print("MAE", sum(abs(e) for e in errors) / len(points))
+print("MSE", sum(e * e for e in errors) / len(points))`,
+        numpy: `import numpy as np
 from sklearn.linear_model import LinearRegression
 
 # 1. Exact Analytical OLS Solution (Pure NumPy)
@@ -505,7 +556,7 @@ def fit_linear_ols(x: np.ndarray, y: np.ndarray):
     numerator = np.sum((x - x_mean) * (y - y_mean))
     denominator = np.sum((x - x_mean) ** 2)
     
-    w = numerator / denominator
+    w = numerator / denominator if denominator else 0.0
     b = y_mean - w * x_mean
     return w, b
 
@@ -685,7 +736,40 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'logistic_regression.py',
-        snippet: `import numpy as np
+        snippet: `from math import exp, log1p
+
+def sigmoid(z):
+    t = exp(-abs(z))
+    return 1 / (1 + t) if z >= 0 else t / (1 + t)
+
+def train(points, rate, epochs):
+    w1 = w2 = b = 0.0
+    for epoch in range(epochs):
+        dw1 = dw2 = db = 0.0
+        for x1, x2, label in points:
+            p = sigmoid(w1 * x1 + w2 * x2 + b)
+            error = p - label
+            dw1 += error * x1
+            dw2 += error * x2
+            db += error
+        # Use the same old weights for all derivatives.
+        scale = rate / len(points)
+        w1 -= scale * dw1
+        w2 -= scale * dw2
+        b -= scale * db
+    return w1, w2, b
+
+points = [(-1.8, 1.5, 0), (-1.2, 1.1, 0), (1.8, -1.5, 1), (1.2, -1.1, 1)]
+w1, w2, b = train(points, rate=0.2, epochs=500)
+total = 0
+for x1, x2, label in points:
+    z = w1 * x1 + w2 * x2 + b
+    # Use the score directly to avoid log(0).
+    cost = max(-z if label else z, 0) + log1p(exp(-abs(z)))
+    print(label, sigmoid(z), cost)
+    total += cost
+print("Mean log loss", total / len(points))`,
+        numpy: `import numpy as np
 from sklearn.linear_model import LogisticRegression
 
 # 1. Pure NumPy Logistic Regression with Gradient Descent
@@ -718,7 +802,7 @@ if __name__ == "__main__":
     w, b = train_logistic_regression(X, y, lr=0.2, epochs=500)
     print(f"NumPy Model:  w = {w.round(3)}, b = {b:.3f}")
     
-    sk_model = LogisticRegression(penalty=None).fit(X, y)
+    sk_model = LogisticRegression(C=1e8, max_iter=1000).fit(X, y)
     print(f"Scikit Model: w = {sk_model.coef_[0].round(3)}, b = {sk_model.intercept_[0]:.3f}")`
       },
       complexity: [
@@ -865,7 +949,18 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'linear_svm.py',
-        snippet: `import numpy as np
+        snippet: `# One hinge-loss gradient step with L2 regularization
+w, b, rate, C = 0.5, 0.0, 0.1, 2.0
+points = [(-2,-1), (0.4,1), (3,1)]
+dw, db = w, 0.0
+for x,y in points:
+    margin = y*(w*x+b)
+    print(x, "hinge", max(0,1-margin))
+    if margin < 1:
+        dw -= C*y*x/len(points)
+        db -= C*y/len(points)
+print("New weights", w-rate*dw, b-rate*db)`,
+        numpy: `import numpy as np
 from sklearn.svm import LinearSVC
 
 # 1. Linear SVM with Subgradient Descent (Pegasos / SGD style)
@@ -1044,7 +1139,14 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'k_nearest_neighbors.py',
-        snippet: `import numpy as np
+        snippet: `from math import hypot
+from collections import Counter
+points = [(7,7,1), (7,4,1), (3,4,0), (1,4,0)]
+distances = [(hypot(x-3,y-7),c) for x,y,c in points]
+nearest = sorted(distances,key=lambda pair: pair[0])[:3]
+votes = Counter(c for d,c in nearest)
+print(nearest, "class", min(votes,key=lambda c: (-votes[c],c)))`,
+        numpy: `import numpy as np
 from collections import Counter
 from sklearn.neighbors import KNeighborsClassifier
 
@@ -1238,7 +1340,16 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'gaussian_naive_bayes.py',
-        snippet: `import numpy as np
+        snippet: `from math import log, pi
+samples, query = [[1,2,3], [4,5,6]], 2.8
+scores = []
+for values in samples:
+    mean = sum(values)/len(values)
+    var = max(0.08,sum((x-mean)**2 for x in values)/len(values))
+    prior = len(values)/sum(map(len,samples))
+    scores.append(log(prior)-0.5*(log(2*pi*var)+(query-mean)**2/var))
+print(scores, "class", scores.index(max(scores)))`,
+        numpy: `import numpy as np
 from sklearn.naive_bayes import GaussianNB
 
 # 1. Pure NumPy Vectorized Gaussian Naive Bayes
@@ -1430,7 +1541,17 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'decision_tree_cart.py',
-        snippet: `import numpy as np
+        snippet: `from collections import Counter
+def gini(labels):
+    return 1-sum((n/len(labels))**2 for n in Counter(labels).values())
+
+rows = [(1,0), (2,0), (3,1), (4,1)]
+parent = gini([y for x,y in rows])
+for cut in [1.5, 2.5, 3.5]:
+    groups = [[y for x,y in rows if (x <= cut)==left] for left in [True,False]]
+    weighted = sum(len(g)*gini(g) for g in groups)/len(rows)
+    print(cut, "Gini reduction", parent-weighted)`,
+        numpy: `import numpy as np
 from sklearn.tree import DecisionTreeClassifier
 
 # 1. Recursive CART Decision Tree (Pure NumPy)
@@ -1492,7 +1613,10 @@ if __name__ == "__main__":
     y = np.array([0, 0, 1, 1])
     
     tree = fit_tree(X, y, max_depth=2)
-    print(f"NumPy Root Split: Feature {tree.feature} at threshold {tree.threshold:.2f}")
+    if tree.threshold is None:
+        print("No positive gain at the root. XOR needs a zero-gain first split.")
+    else:
+        print(tree.feature, tree.threshold)
     
     sk_tree = DecisionTreeClassifier(max_depth=2, criterion='gini').fit(X, y)
     print(f"Scikit Root Split: Feature {sk_tree.tree_.feature[0]} at threshold {sk_tree.tree_.threshold[0]:.2f}")`
@@ -1637,58 +1761,32 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'random_forest.py',
-        snippet: `import numpy as np
-from collections import Counter
-from sklearn.ensemble import RandomForestClassifier
+        snippet: `from collections import Counter
+# Send x through three fitted decision stumps.
+stumps = [(1.5,0,1), (2.5,0,1), (1.7,0,1)]
+x = 2.0
+votes = [a if x<=cut else b for cut,a,b in stumps]
+counts = Counter(votes)
+winner = min(counts,key=lambda c: (-counts[c],c))
+print(votes, winner, "agreement", counts[winner]/len(stumps))`,
+        numpy: `import numpy as np
+from sklearn.tree import DecisionTreeClassifier
 
-# 1. Random Forest Bootstrap Ensemble (Pure NumPy)
-class PureRandomForest:
-    def __init__(self, n_trees: int = 5, max_depth: int = 3, min_samples: int = 2):
-        self.n_trees = n_trees
-        self.max_depth = max_depth
-        self.min_samples = min_samples
-        self.trees = []
+# Bootstrap the rows, then consider a random feature subset per split.
+X = np.array([[-2,1], [-1,2], [2,-1], [1,-2], [0,-2], [-2,0]])
+y = np.array([0,0,1,1,1,0])
+rng = np.random.default_rng(42)
+trees = []
+for i in range(9):
+    indices = rng.integers(0, len(y), size=len(y))
+    tree = DecisionTreeClassifier(max_features="sqrt", max_depth=3, random_state=i)
+    trees.append(tree.fit(X[indices], y[indices]))
 
-    def fit(self, X: np.ndarray, y: np.ndarray):
-        from decision_tree_cart import fit_tree
-        self.trees = []
-        N = len(X)
-        for _ in range(self.n_trees):
-            # Bootstrap sample with replacement
-            indices = np.random.choice(N, size=N, replace=True)
-            X_boot = X[indices]
-            y_boot = y[indices]
-            tree = fit_tree(X_boot, y_boot, self.max_depth, self.min_samples)
-            self.trees.append(tree)
-        return self
-
-    def predict(self, X: np.ndarray) -> np.ndarray:
-        # Collect predictions from every tree
-        from decision_tree_cart import TreeNode
-        def predict_node(node, x):
-            if node.feature is None:
-                return node.prediction
-            if x[node.feature] <= node.threshold:
-                return predict_node(node.left, x)
-            return predict_node(node.right, x)
-            
-        preds = []
-        for x in X:
-            tree_votes = [predict_node(t, x) for t in self.trees]
-            plurality = Counter(tree_votes).most_common(1)[0][0]
-            preds.append(plurality)
-        return np.array(preds)
-
-# 2. Scikit-Learn Verification
-if __name__ == "__main__":
-    X = np.array([[-2.0, 1.5], [-1.0, 2.0], [2.0, -1.5], [1.0, -2.0]])
-    y = np.array([0, 0, 1, 1])
-    
-    rf = PureRandomForest(n_trees=5, max_depth=2).fit(X, y)
-    print("NumPy Random Forest prediction at (0, 0):", rf.predict([[0.0, 0.0]])[0])
-    
-    sk_rf = RandomForestClassifier(n_estimators=5, max_depth=2, random_state=42).fit(X, y)
-    print("Scikit Random Forest prediction at (0, 0):", sk_rf.predict([[0.0, 0.0]])[0])`
+query = [[0.5, -1.0]]
+votes = np.array([tree.predict(query)[0] for tree in trees])
+counts = np.bincount(votes, minlength=2)
+print("Votes", votes, "prediction", counts.argmax())
+print("Agreement", counts.max()/len(trees))`
       },
       complexity: [
         {
@@ -1834,74 +1932,36 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'gradient_boosting.py',
-        snippet: `import numpy as np
-from sklearn.ensemble import GradientBoostingClassifier
+        snippet: `from math import exp, log1p
+# Each tree adds a correction to the log odds.
+score, rate, target = 0.0, 0.3, 1
+for leaf in [0.5, 0.4, -0.1, 0.3]:
+    score += rate*leaf
+    p = 1/(1+exp(-score))
+    loss = max(score,0)-target*score+log1p(exp(-abs(score)))
+    print(p, "residual", target-p, "loss", loss)`,
+        numpy: `import numpy as np
+from sklearn.tree import DecisionTreeRegressor
 
-# 1. Stage-by-Stage Gradient Boosting for Binary Classification (Pure NumPy)
-class PureGradientBoosting:
-    def __init__(self, n_stages: int = 8, lr: float = 0.3, max_depth: int = 2):
-        self.n_stages = n_stages
-        self.lr = lr
-        self.max_depth = max_depth
-        self.base_log_odds = 0.0
-        self.stages = []
+# First-order boosting. Fit a regression tree to each set of residuals.
+X = np.array([[-2,1], [-1,2], [2,-1], [1,-2], [0,-2], [-2,0]])
+y = np.array([0,0,1,1,1,0])
+prior = np.clip(y.mean(), 1e-6, 1-1e-6)
+base = np.log(prior/(1-prior))
+score = np.full(len(y), base)
+trees, rate = [], 0.3
+for stage in range(8):
+    probability = np.exp(-np.logaddexp(0, -score))
+    tree = DecisionTreeRegressor(max_depth=2, random_state=stage)
+    tree.fit(X, y - probability)
+    trees.append(tree)
+    score += rate * tree.predict(X)
+    loss = np.logaddexp(0, np.where(y==1, -score, score))
+    print(stage+1, "mean log loss", loss.mean())
 
-    def fit(self, X: np.ndarray, y: np.ndarray):
-        from decision_tree_cart import fit_tree
-        N = len(y)
-        p1 = np.clip(np.mean(y), 1e-5, 1 - 1e-5)
-        self.base_log_odds = np.log(p1 / (1 - p1))
-        
-        # Current ensemble prediction (log-odds)
-        F = np.full(N, self.base_log_odds)
-        self.stages = []
-        
-        for stage in range(self.n_stages):
-            p = 1.0 / (1.0 + np.exp(-F))
-            residuals = y - p # Negative gradient
-            
-            # Fit shallow tree to residuals
-            tree = fit_tree(X, residuals, max_depth=self.max_depth, min_samples=2)
-            self.stages.append(tree)
-            
-            # Predict residual update for all points
-            from decision_tree_cart import TreeNode
-            def predict_val(node, x):
-                if node.feature is None:
-                    return node.prediction
-                if x[node.feature] <= node.threshold:
-                    return predict_val(node.left, x)
-                return predict_val(node.right, x)
-                
-            update = np.array([predict_val(tree, x) for x in X])
-            F += self.lr * update
-        return self
-
-    def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        from decision_tree_cart import TreeNode
-        def predict_val(node, x):
-            if node.feature is None:
-                return node.prediction
-            if x[node.feature] <= node.threshold:
-                return predict_val(node.left, x)
-            return predict_val(node.right, x)
-            
-        F = np.full(len(X), self.base_log_odds)
-        for tree in self.stages:
-            update = np.array([predict_val(tree, x) for x in X])
-            F += self.lr * update
-        return 1.0 / (1.0 + np.exp(-F))
-
-# 2. Scikit-Learn Verification
-if __name__ == "__main__":
-    X = np.array([[-2.0, 1.5], [-1.0, 2.0], [2.0, -1.5], [1.0, -2.0]])
-    y = np.array([0, 0, 1, 1])
-    
-    gb = PureGradientBoosting(n_stages=5, lr=0.3).fit(X, y)
-    print("NumPy GB probability at (0, 0):", round(gb.predict_proba([[0.0, 0.0]])[0], 3))
-    
-    sk_gb = GradientBoostingClassifier(n_estimators=5, learning_rate=0.3, max_depth=2, random_state=42).fit(X, y)
-    print("Scikit GB probability at (0, 0):", round(sk_gb.predict_proba([[0.0, 0.0]])[0, 1], 3))`
+query = [[0.5,-1.0]]
+z = base + rate*sum(t.predict(query)[0] for t in trees)
+print("Class 1 probability", np.exp(-np.logaddexp(0,-z)))`
       },
       complexity: [
         {
@@ -2047,7 +2107,17 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'neural_network_mlp.py',
-        snippet: `import numpy as np
+        snippet: `from math import exp, tanh
+def dot(x,w):
+    return sum(a*b for a,b in zip(x,w,strict=True))
+
+x = [0.5,-0.2]
+hidden = [tanh(dot(x,w)) for w in [[1,2],[3,-1]]]
+logits = [dot(hidden,w) for w in [[1,-1],[-1,1]]]
+weights = [exp(v-max(logits)) for v in logits]
+print("Hidden", hidden)
+print("Probabilities", [v/sum(weights) for v in weights])`,
+        numpy: `import numpy as np
 from sklearn.neural_network import MLPClassifier
 
 # 1. Two-Layer Multilayer Perceptron (Pure NumPy)
@@ -2118,7 +2188,7 @@ if __name__ == "__main__":
     mlp = PureMLP(n_hidden=4, activation='tanh', lr=0.1).fit(X, y)
     print("NumPy MLP trained successfully.")
     
-    sk_mlp = MLPClassifier(hidden_layer_sizes=(4,), activation='tanh', max_iter=250, random_state=42).fit(X, y)
+    sk_mlp = MLPClassifier(hidden_layer_sizes=(4,), activation='tanh', solver='lbfgs', max_iter=500, random_state=42).fit(X, y)
     print("Scikit MLP score:", sk_mlp.score(X, y))`
       },
       complexity: [
@@ -2261,7 +2331,18 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'k_means_clustering.py',
-        snippet: `import numpy as np
+        snippet: `points, centers = [0,1,2,6,7,9], [1,6]
+for step in range(10):
+    groups = [[] for c in centers]
+    for x in points:
+        j = min(range(len(centers)),key=lambda j: (x-centers[j])**2)
+        groups[j].append(x)
+    updated = [sum(g)/len(g) if g else c for g,c in zip(groups,centers)]
+    print(step,groups,updated)
+    if updated == centers:
+        break
+    centers = updated`,
+        numpy: `import numpy as np
 from sklearn.cluster import KMeans
 
 # 1. Pure NumPy Vectorized K-Means (Lloyd's Algorithm)
@@ -2449,7 +2530,17 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'principal_component_analysis.py',
-        snippet: `import numpy as np
+        snippet: `from math import atan2, cos, sin
+points = [(1,2), (2,3), (4,5), (5,5)]
+mx, my = [sum(col)/len(points) for col in zip(*points)]
+centered = [(x-mx,y-my) for x,y in points]
+xx = sum(x*x for x,y in centered)
+yy = sum(y*y for x,y in centered)
+xy = sum(x*y for x,y in centered)
+angle = 0.5*atan2(2*xy,xx-yy)
+print("First axis", cos(angle), sin(angle))
+print("Scores", [x*cos(angle)+y*sin(angle) for x,y in centered])`,
+        numpy: `import numpy as np
 from sklearn.decomposition import PCA
 
 # 1. Pure NumPy Vectorized PCA (2D to 1D)
@@ -2635,7 +2726,14 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'what_is_a_model.py',
-        snippet: `import numpy as np
+        snippet: `def predict(x,w,b):
+    return w*x+b
+
+for w in [-1,0,2]:
+    for x,y in [(0,1),(1,3),(2,4)]:
+        estimate = predict(x,w,b=1)
+        print("Slope", w, "prediction", estimate, "error", y-estimate)`,
+        numpy: `import numpy as np
 
 # 1. Define Model Parameters (Hypothesis: y_hat = w * x + b)
 class LinearModel:
@@ -2979,7 +3077,15 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'overfitting_underfitting.py',
-        snippet: `import numpy as np
+        snippet: `train = [(-1,-1), (0,1), (1,1)]
+validation = [(-0.5,-0.5), (0.5,0.5)]
+def mse(rows,f):
+    return sum((y-f(x))**2 for x,y in rows)/len(rows)
+
+# The quadratic fits the noisy middle observation.
+for model in [lambda x: 0, lambda x: x, lambda x: 1+x-x*x]:
+    print("Train", mse(train,model), "held out", mse(validation,model))`,
+        numpy: `import numpy as np
 
 def fit_and_evaluate_poly(x_train, y_train, x_val, y_val, degrees=range(1, 10)):
     results = []
@@ -3143,7 +3249,17 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'polynomial_regression.py',
-        snippet: `import numpy as np
+        snippet: `def predict(weights,x):
+    total = 0
+    for power,w in enumerate(weights):
+        contribution = w*x**power
+        print(power,contribution)
+        total += contribution
+    return total
+
+for x in [0.5, 1, 3]:
+    print("Prediction", predict([1,-2,0.5,0.1],x))`,
+        numpy: `import numpy as np
 
 def fit_polynomial(x: np.ndarray, y: np.ndarray, degree: int):
     # Construct Vandermonde design matrix: [1, x, x^2, ..., x^d]
@@ -3310,7 +3426,15 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'bias_variance_decomposition.py',
-        snippet: `import numpy as np
+        snippet: `# Predictions at the same x from four training sets
+values = [1.1,1.3,0.7,1.5]
+truth = 1.0
+mean = sum(values)/len(values)
+bias2 = (mean-truth)**2
+variance = sum((p-mean)**2 for p in values)/len(values)
+print("Squared bias", bias2, "variance", variance)
+print("Expected MSE with noise variance 0.04", bias2+variance+0.04)`,
+        numpy: `import numpy as np
 
 def decompose_bias_variance(f_true, degree=3, n_datasets=50, n_samples=25, noise_std=0.4):
     x_eval = np.linspace(-2.5, 2.5, 100)
@@ -3477,7 +3601,16 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'ridge_regression.py',
-        snippet: `import numpy as np
+        snippet: `# Two standardized features with correlation rho
+rho, a, b = 0.7, 2.2, 1.4
+u, v = a+rho*b, b+rho*a
+for penalty in [0,0.1,1,10]:
+    diagonal = 1+penalty
+    det = diagonal**2-rho**2
+    w1 = (diagonal*u-rho*v)/det
+    w2 = (diagonal*v-rho*u)/det
+    print(penalty,w1,w2)`,
+        numpy: `import numpy as np
 from sklearn.linear_model import Ridge
 
 def solve_ridge_explicit(X: np.ndarray, y: np.ndarray, alpha: float):
@@ -3637,7 +3770,16 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'lasso_regression.py',
-        snippet: `import numpy as np
+        snippet: `def shrink(x,penalty):
+    return max(x-penalty,0)-max(-x-penalty,0)
+
+rho, penalty = 0.5, 0.8
+w1 = w2 = 0
+for step in range(20):
+    w1 = shrink(2.75-rho*w2,penalty)
+    w2 = shrink(2.05-rho*w1,penalty)
+    print(step,w1,w2)`,
+        numpy: `import numpy as np
 
 def soft_threshold(z: float, lam: float) -> float:
     if z > lam:
@@ -3814,7 +3956,17 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'decision_boundaries_arena.py',
-        snippet: `import numpy as np
+        snippet: `test = [(0,0,0), (0.2,0.1,0), (2,1,1), (-2,1,1)]
+def straight(x,y):
+    return int(x+y > 1)
+
+def circular(x,y):
+    return int(x*x+y*y > 1)
+
+for f in [straight,circular]:
+    errors = [int(f(x,y)!=label) for x,y,label in test]
+    print(f.__name__, "accuracy", 1-sum(errors)/len(test))`,
+        numpy: `import numpy as np
 from sklearn.datasets import make_moons, make_circles
 from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import KNeighborsClassifier
@@ -3993,7 +4145,13 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'kernel_trick_demo.py',
-        snippet: `import numpy as np
+        snippet: `from math import exp
+for x,y in [(0,0),(0.3,0.4),(1.5,1),(-2,0)]:
+    r2 = x*x+y*y
+    polynomial = 0.5*r2
+    radial = 1.8*(1-exp(-0.75*r2))
+    print((x,y), polynomial, radial, "outside unit circle", r2 > 1)`,
+        numpy: `import numpy as np
 from sklearn.datasets import make_circles
 from sklearn.svm import SVC
 
@@ -4174,7 +4332,15 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'adaboost_ensemble.py',
-        snippet: `import numpy as np
+        snippet: `from math import exp, log
+target, guess = [1,1,-1,-1], [1,-1,-1,-1]
+weights = [0.25]*4
+error = sum(w for w,y,h in zip(weights,target,guess) if y!=h)
+alpha = 0.5*log((1-error)/error)
+updated = [w*exp(-alpha*y*h) for w,y,h in zip(weights,target,guess)]
+print("Vote strength", alpha)
+print("Next weights", [w/sum(updated) for w in updated])`,
+        numpy: `import numpy as np
 from sklearn.datasets import make_classification
 from sklearn.ensemble import AdaBoostClassifier
 from sklearn.tree import DecisionTreeClassifier
@@ -4189,7 +4355,6 @@ def evaluate_adaboost():
     clf = AdaBoostClassifier(
         estimator=DecisionTreeClassifier(max_depth=1),
         n_estimators=20,
-        algorithm="SAMME",
         random_state=42
     )
     clf.fit(X, y_signed)
@@ -4338,7 +4503,14 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'dbscan_clustering.py',
-        snippet: `import numpy as np
+        snippet: `points = [0.0,0.1,0.2,0.45,2.0]
+eps, minimum = 0.26, 4
+neighbors = [[j for j,y in enumerate(points) if abs(x-y)<=eps] for x in points]
+core = {i for i,row in enumerate(neighbors) if len(row)>=minimum}
+for i,row in enumerate(neighbors):
+    role = "core" if i in core else "border" if core.intersection(row) else "noise"
+    print(points[i],row,role)`,
+        numpy: `import numpy as np
 from sklearn.datasets import make_moons
 from sklearn.cluster import DBSCAN
 
@@ -4502,7 +4674,15 @@ if __name__ == "__main__":
       ],
       code: {
         filename: 'tsne_embedding.py',
-        snippet: `import numpy as np
+        snippet: `from math import exp, log
+# How does bandwidth change one conditional neighborhood?
+distances = [0.1,0.4,1.5,2.8]
+for sigma in [0.2,0.5,2]:
+    weights = [exp(-d*d/(2*sigma*sigma)) for d in distances]
+    probs = [w/sum(weights) for w in weights]
+    perplexity = exp(-sum(p*log(p) for p in probs if p))
+    print(sigma, "neighbor probabilities", probs, "perplexity", perplexity)`,
+        numpy: `import numpy as np
 from sklearn.datasets import load_digits
 from sklearn.manifold import TSNE
 
@@ -4817,12 +4997,13 @@ if __name__ == "__main__":
               <span class="edu-card-title-badge">NumPy &amp; Scikit-Learn</span>
             </div>
             <div class="lesson-switch">
-              <button type="button" class="btn btn-sm" data-version="snippet" aria-pressed="true">${data.code.numpy?"Loops":"Worked example"}</button>
+              <button type="button" class="btn btn-sm" data-version="snippet" aria-pressed="true">${data.code.numpy?"From scratch":"Worked example"}</button>
               ${data.code.numpy?'<button type="button" class="btn btn-sm" data-version="numpy" aria-pressed="false">NumPy</button>':''}
-              <button type="button" class="btn btn-sm" data-version="server" aria-pressed="false">Live Python</button>
+              <button type="button" class="btn btn-sm" data-version="play" aria-pressed="false">Playground</button>
               <small role="status">Example inputs · copy to run in Python</small>
             </div>
             ${codeHTML}
+            <section class="pg" hidden aria-label="Python Playground"></section>
           </article>
 
         </div>
@@ -4833,6 +5014,10 @@ if __name__ == "__main__":
   /**
    * Main render function invoked on algorithm change or initial load
    */
+  window.addEventListener?.('mlas:view-change',()=>{
+    document.querySelectorAll?.('.portal-view.hidden .pg').forEach(el=>el.dispose?.());
+  });
+
   function renderEducationSection(algoId, targetContainer) {
     const container = targetContainer || document.getElementById('educationSection');
     if (!container) return;
@@ -4850,6 +5035,7 @@ if __name__ == "__main__":
       return;
     }
 
+    container.querySelector('.pg')?.dispose?.();
     container.innerHTML = buildEducationMarkup(data);
 
     // 1. Trigger KaTeX Auto-Render
@@ -4874,38 +5060,19 @@ if __name__ == "__main__":
     const note = container.querySelector('.lesson-switch small');
     const versions = container.querySelectorAll('[data-version]');
     const result = document.getElementById(container.id==='labEducationSection'?'labResults':'studioResults');
-    let source, current='snippet';
-    function showCode() {
-      if(!code || !note) return;
-      const actual = current==='server';
-      const payload = result?.payload;
-      if(actual && (!source || !payload))return;
-      const filename=container.querySelector('.edu-code-filename');
-      filename.textContent=actual?'lessons.py':data.code.filename;
-      note.textContent=actual?'Current inputs · copy to reproduce this calculation':'Example inputs · copy to run in Python';
-      code.textContent=actual ? source.source+'\nimport json\ncase = json.loads('+JSON.stringify(payload)+')\n'+
-        'x, y = np.asarray(case["points"], dtype=float).reshape(-1, 2).T\n'+
-        'result = '+source.function+'(x, y, case["params"], case["model"])\nprint(result["title"])\nprint(*result["columns"])\nfor row in result["rows"]:\n    print(*row)\n' : data.code[current];
-      if(window.Prism?.highlightElement)window.Prism.highlightElement(code);
-      versions.forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.version===current)));
-    }
-    if(result)result.refreshCode=()=>{if(current==='server')showCode();};
-    versions.forEach(btn=>btn.onclick=async()=>{
-      current=btn.dataset.version;
-      if(current==='server' && !source){
-        try {
-          const response=await fetch('/lessons/'+algoId+'/source');
-          if(!response.ok)throw Error();
-          source=await response.json();
-        } catch {
-          if(current==='server'){
-            current='snippet';showCode();
-            note.textContent='Start FastAPI to load the live calculation.';
-          }
-          return;
-        }
+    const playground=container.querySelector('.pg');
+    versions.forEach(btn=>btn.onclick=()=>{
+      const current=btn.dataset.version, playing=current==='play';
+      versions.forEach(el=>el.setAttribute('aria-pressed',String(el===btn)));
+      container.querySelector('.edu-code-container').hidden=playing;
+      playground.hidden=!playing;
+      note.hidden=playing;
+      if(playing){
+        if(!playground.firstChild)Playground.mount(playground,algoId,data,result);
+      }else{
+        code.textContent=data.code[current];
+        if(window.Prism?.highlightElement)window.Prism.highlightElement(code);
       }
-      showCode();
     });
     // 3. Attach Copy Code Button Handler
     const copyBtn = container.querySelector('[data-copy-code]');
