@@ -218,15 +218,12 @@
     while (centroids.length < k) {
       const dists = points.map(p => Math.min(...centroids.map(c => dist2(p, c))));
       const sum = dists.reduce((a, b) => a + b, 0);
-      if (sum < 1e-9) {
-        centroids.push({ x: (rng() - 0.5) * 6, y: (rng() - 0.5) * 6 });
-        continue;
-      }
+      if (sum === 0) break;
       let r = rng() * sum;
       let chosen = points[0];
       for (let i = 0; i < points.length; i++) {
         r -= dists[i];
-        if (r <= 0) { chosen = points[i]; break; }
+        if (r <= 0 && dists[i]>0) { chosen = points[i]; break; }
       }
       centroids.push({ x: chosen.x, y: chosen.y });
     }
@@ -804,7 +801,8 @@
     }
     if (algo === 'random_forest') {
       const label = predictRandomForest(model, query);
-      return { label, detail: `Class ${label} (${model.trees.length}-tree vote)` };
+      const count = model.trees.filter(tree=>predictTree(tree,query)===label).length;
+      return { label, detail: `Class ${label} · ${count}/${model.trees.length} votes` };
     }
     if (algo === 'gradient_boosting') {
       const res = predictGradientBoosting(model, query);

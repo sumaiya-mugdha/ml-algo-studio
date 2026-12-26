@@ -187,7 +187,7 @@
     if (!Number.isNaN(seed) && seed > 0) state.seed = Math.floor(seed);
     if (preset) state.preset = preset;
     if (!Number.isNaN(spread) && spread >= 0.2 && spread <= 2.5) state.params.spread = Number(spread.toFixed(1));
-    if (duel === '1') state.duelMode = true;
+    state.duelMode = duel === '1' && window.canPair(state.algo,duelAlgo);
     if (duelAlgo && ALGO_META[duelAlgo]) state.duelAlgo = duelAlgo;
   }
 
@@ -225,7 +225,17 @@
     return t === 'binary' || t === 'multiclass';
   }
 
+  const classifier = id => ['binary','multiclass'].includes(ALGO_META[id]?.type);
+  window.canPair = (a,b) => a !== b && classifier(a) && classifier(b);
+  const binary = id => ALGO_META[id]?.type === 'binary';
+  const binaryOnly = () => binary(state.algo) || (state.duelMode && binary(state.duelAlgo));
+  const incompatible = id => binary(id) && state.points.some(p => p.label > 1);
+
   function loadPreset(presetName) {
+    if (presetName === 'blobs3' && binaryOnly()) {
+      presetName = 'separable';
+      showToast('Binary classifiers require two classes. Using the two-class preset.');
+    }
     stopAnimation();
     state.preset = presetName;
     const sp = state.params.spread;
@@ -735,6 +745,12 @@
       const res = ML.predictKNN(state.points, q, state.params.k, state.params.metric);
       ctx.save();
       ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3; ctx.setLineDash([4, 3]);
+      const d=res.neighbors.at(-1)?.dist || 0;
+      ctx.beginPath();
+      if(state.params.metric==='manhattan'){
+        for(const [dx,dy] of [[d,0],[0,d],[-d,0],[0,-d],[d,0]]) ctx.lineTo(...worldToCanvas(q.x+dx,q.y+dy,w,h));
+      }else ctx.ellipse(qx,qy,d*w/(2*radius),d*h/(2*radius),0,0,Math.PI*2);
+      ctx.stroke();
       for (const nb of res.neighbors) {
         const [nx, ny] = worldToCanvas(nb.point.x, nb.point.y, w, h);
         ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(nx, ny); ctx.stroke();
@@ -805,7 +821,7 @@
         isWarn = true;
         text = `Epoch ${m.epoch} — Diverging! Step size (${state.params.lr}) is pushing the hyperplane erratically.`;
       } else {
-        text = `Epoch ${m.epoch} — Margin width ${m.margin.toFixed(2)} with ${m.supportIndices.length} support vectors (C = ${state.params.svmC}).`;
+        text = `Epoch ${m.epoch} — Margin width ${m.margin.toFixed(2)} with ${m.supportIndices.length} points at signed margin ≤ 1.02 (C = ${state.params.svmC}).`;
       }
     } else if (a === 'linear_reg') {
       const m = state.models.linear;
@@ -954,7 +970,7 @@
         sweep = ML.sweepDecisionTree(state.points, state.params.minSamples);
         currentVal = state.params.maxDepth;
         paramLabel = 'Depth';
-        els.curveTitle.textContent = 'Accuracy vs. Tree Max Depth';
+        els.curveTitle.textContent = 'Training accuracy vs. tree depth';
       } else {
         sweep = ML.sweepRandomForest(state.points, state.params.numTrees, state.params.minSamples, state.seed);
         currentVal = state.params.maxDepth;
@@ -1240,7 +1256,31 @@
   function renderInternals() {
     const a = state.algo;
     const card = els.internalsCard;
-    if (a === 'decision_tree') {
+    if (a === 'knn' || a === 'naive_bayes') {
+      card.classList.remove('hidden');
+      els.internalsTabs.innerHTML='';
+      const q=state.probePoint;
+      let headers,rows;
+      if(a==='knn'){
+        els.internalsTitle.textContent='Nearest rows · equal votes favor the lowest class ID';
+        headers=['Rank','Row','x','y','Class','Distance','Vote'];
+        rows=ML.predictKNN(state.points,q,state.points.length,state.params.metric).neighbors.map((n,i)=>
+          [i+1,n.idx+1,n.point.x,n.point.y,labelNames[n.point.label]??n.point.label,n.dist.toFixed(4),i<state.params.k?'Yes':'—']);
+      } else {
+        els.internalsTitle.textContent='Gaussian estimates · minimum variance 0.08';
+        headers=['Class','Prior','Mean x','Mean y','Variance x','Variance y','Probability'];
+        const stats=Object.values(state.models.nb);
+        const logs=stats.map(t=>Math.log(t.prior)-0.5*(Math.log(t.vx*t.vy)+(q.x-t.mx)**2/t.vx+(q.y-t.my)**2/t.vy));
+        const probs=logs.map(v=>Math.exp(v-Math.max(...logs)));
+        rows=stats.map((t,i)=>[labelNames[t.label]??t.label,...[t.prior,t.mx,t.my,t.vx,t.vy,probs[i]/probs.reduce((v,w)=>v+w,0)].map(v=>v.toFixed(4))]);
+      }
+      els.internalsStage.innerHTML='<div class="xl-scroll" tabindex="0"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody></tbody></table></div>';
+      const body=els.internalsStage.querySelector('tbody');
+      for (const values of rows) {
+        const tr=body.insertRow();
+        for (const v of values) tr.insertCell().textContent=String(v);
+      }
+    } else if (a === 'decision_tree') {
       card.classList.remove('hidden');
       els.internalsTitle.textContent = 'Decision Tree Structure (Gini Splits)';
       els.internalsTabs.innerHTML = '';
@@ -1297,6 +1337,10 @@
   }
 
   function renderHeaderInfo() {
+    els.duelToggleBtn.disabled = !classifier(state.algo);
+    els.duelToggleBtn.title = classifier(state.algo) ? 'Compare classifiers on the same data' : 'Single mode only';
+    for (const o of els.duelAlgoSelect.options) o.disabled = !window.canPair(state.algo, o.value);
+    els.duelAlgoSelect.value = state.duelAlgo;
     const meta = ALGO_META[state.algo];
     els.algoTitle.textContent = state.duelMode
       ? `${meta.name} vs. ${ALGO_META[state.duelAlgo].name}`
@@ -1306,7 +1350,7 @@
     els.seedBadge.textContent = String(state.seed);
     els.canvasHintText.textContent = isClassificationAlgo(state.algo)
       ? 'Drag the ringed query point · Click to add points · Right-click to erase'
-      : 'Click to add points · Right-click to erase nearest point · Range [-radius, radius]';
+      : 'Click to add points · Right-click to erase nearest point · Axes scale with imported data';
 
     els.duelToggleBtn.setAttribute('aria-pressed', state.duelMode ? 'true' : 'false');
     els.duelToggleBtn.classList.toggle('active', state.duelMode);
@@ -1328,7 +1372,8 @@
     const meta = ALGO_META[state.algo];
     let classPills = '';
     if (isClassificationAlgo(state.algo)) {
-      const maxC = meta.type === 'binary' ? 2 : 3;
+      if (binaryOnly() && state.activeLabel > 1) state.activeLabel = 0;
+      const maxC = binaryOnly() ? 2 : 3;
       for (let c = 0; c < maxC; c++) {
         classPills += `<button class="class-pill ${state.activeLabel === c && state.mode === 'add' ? 'active' : ''}" type="button" data-class="${c}">
           <span class="dot" style="background:${CLASS_COLORS[c]}"></span> Class ${c}
@@ -1424,7 +1469,7 @@
         <select id="presetSelect">
           <option value="linear" ${state.preset === 'linear' ? 'selected' : ''}>Linear + Noise</option>
           <option value="separable" ${state.preset === 'separable' ? 'selected' : ''}>Linearly Separable (2 Classes)</option>
-          <option value="blobs3" ${state.preset === 'blobs3' ? 'selected' : ''}>3 Cluster Blobs</option>
+          <option value="blobs3" ${binaryOnly() ? 'disabled' : ''} ${state.preset === 'blobs3' ? 'selected' : ''}>3 Cluster Blobs</option>
           <option value="moons" ${state.preset === 'moons' ? 'selected' : ''}>Two Moons (Curved)</option>
           <option value="xor" ${state.preset === 'xor' ? 'selected' : ''}>XOR Quadrants</option>
           <option value="correlated" ${state.preset === 'correlated' ? 'selected' : ''}>Correlated Ellipse</option>
@@ -1515,7 +1560,7 @@
       html += `
         <div class="control-row">
           <label class="control-label" for="kmKSlider"><span>Number of Clusters (K)</span><span class="control-val" id="kmKVal">${state.params.kmeansK}</span></label>
-          <input type="range" id="kmKSlider" min="2" max="6" step="1" value="${state.params.kmeansK}">
+          <input type="range" id="kmKSlider" min="1" max="6" step="1" value="${state.params.kmeansK}">
         </div>
       `;
     }
@@ -1788,6 +1833,8 @@
       const m = state.models.linear;
       cards.push({ label: 'Equation', value: `y = ${m.w.toFixed(2)}x ${m.b >= 0 ? '+' : '−'} ${Math.abs(m.b).toFixed(2)}` });
       cards.push({ label: 'R² Score', value: m.valid ? m.r2.toFixed(3) : '—' });
+      cards.push({label:'MSE',value:m.valid ? m.mse.toFixed(4) : '—'});
+      if (state.points.length>1 && new Set(state.points.map(p=>p.x)).size===1) cards.push({label:'Slope',value:'Not unique'});
       cards.push({ label: 'RMSE', value: m.valid ? m.rmse.toFixed(3) : '—' });
     } else if (a === 'logistic_reg') {
       const m = state.models.logistic;
@@ -1800,11 +1847,13 @@
       cards.push({ label: 'Training accuracy', value: `${(n.acc * 100).toFixed(1)}%` });
       cards.push({ label: 'Loss', value: n.loss.toFixed(3) });
     } else if (a === 'knn') {
-      cards.push({ label: 'Neighbors (K)', value: state.params.k });
+      cards.push({ label: 'Used / requested K', value: Math.min(state.points.length,state.params.k)+' / '+state.params.k });
       cards.push({ label: 'Distance', value: state.params.metric });
     } else if (a === 'kmeans') {
       const km = state.models.kmeans;
       cards.push({ label: 'Step', value: km.step });
+      cards.push({label:'Centers / requested',value:km.centroids.length+' / '+state.params.kmeansK});
+      if (km.centroids.length<state.params.kmeansK) cards.push({label:'Need more distinct points',value:'Lower K'});
       cards.push({ label: 'Inertia', value: km.inertia.toFixed(2) });
       cards.push({ label: 'Status', value: km.converged ? 'Converged' : 'Active' });
     } else if (a === 'decision_tree') {
@@ -1827,8 +1876,8 @@
       const m = state.models.svm;
       cards.push({ label: 'Epoch', value: m.epoch });
       cards.push({ label: 'Training accuracy', value: `${(m.acc * 100).toFixed(1)}%` });
-      cards.push({ label: 'Margin', value: m.margin.toFixed(2) });
-      cards.push({ label: 'Support Vecs', value: m.supportIndices.length });
+      cards.push({ label: 'Margin', value: m.margin ? m.margin.toFixed(2) : '—' });
+      cards.push({ label: 'Near margin or violating (≤ 1.02)', value: m.supportIndices.length });
     } else if (a === 'naive_bayes') {
       let correct = 0;
       for (const p of state.points) if (ML.predictGaussianNB(state.models.nb, p) === p.label) correct++;
@@ -1836,6 +1885,7 @@
       cards.push({ label: 'Classes', value: Object.keys(state.models.nb).length });
     } else if (a === 'pca') {
       const p = state.models.pca;
+      if (!p.valid || Math.abs(p.var1-p.var2)<1e-12) cards.push({label:'Axes',value:!p.valid?'Need spread':'No unique direction'});
       cards.push({ label: 'PC1 Variance', value: p.valid ? `${(p.ratio1 * 100).toFixed(1)}%` : '—' });
       cards.push({ label: 'PC2 Variance', value: p.valid ? `${(p.ratio2 * 100).toFixed(1)}%` : '—' });
     }
@@ -1915,6 +1965,7 @@
 
       if (state.draggingProbe) {
         state.probePoint = pt;
+        if (['knn','naive_bayes'].includes(state.algo)) renderInternals();
         drawAllCanvases();
         renderProbeBanner();
       } else {
@@ -1938,7 +1989,7 @@
     });
   }
 
-  function selectAlgo(algo, keepPreset = false) {
+  function selectAlgo(algo, keepPreset = false, retainData = false) {
     stopAnimation();
     state.algo = algo;
     state.lastActionNote = '';
@@ -1949,7 +2000,11 @@
     const preset = keepPreset ? state.preset : defaultPresetForAlgo(algo);
     renderHeaderInfo();
     renderToolbar();
-    loadPreset(preset);
+    if (retainData) {
+      resetAllModels();
+      recomputeAndRender();
+      syncURL();
+    } else loadPreset(preset);
     renderDataControls();
     renderModelControls();
     renderBreakItControls();
@@ -2014,11 +2069,24 @@
     attachCanvasEvents(els.canvas);
     attachCanvasEvents(els.duelCanvas);
 
-    els.algoSelect.addEventListener('change', e => selectAlgo(e.target.value, false));
+    els.algoSelect.addEventListener('change', e => {
+      const next = e.target.value;
+      if (state.duelMode && !window.canPair(next,state.duelAlgo) || incompatible(next)) {
+        e.target.value = state.algo;
+        return showToast('Choose a compatible classifier or leave Duel mode. Your points are unchanged.');
+      }
+      selectAlgo(next,false,true);
+    });
 
     els.duelToggleBtn.addEventListener('click', () => {
       stopAnimation();
+      if (!state.duelMode) {
+        const valid = id => window.canPair(state.algo,id) && !incompatible(id);
+        if (!valid(state.duelAlgo)) state.duelAlgo = Object.keys(ALGO_META).find(valid);
+        if (!state.duelAlgo) return showToast('No compatible model for this dataset.');
+      }
       state.duelMode = !state.duelMode;
+      renderDataControls();
       renderHeaderInfo();
       renderToolbar();
       renderModelControls();
@@ -2028,7 +2096,13 @@
 
     els.duelAlgoSelect.addEventListener('change', e => {
       stopAnimation();
+      if (!window.canPair(state.algo,e.target.value) || incompatible(e.target.value)) {
+        e.target.value = state.duelAlgo;
+        return showToast('This pairing needs two compatible classifiers with the same labels.');
+      }
       state.duelAlgo = e.target.value;
+      state.duelModels = createEmptyModels(202);
+      renderDataControls();
       renderHeaderInfo();
       renderToolbar();
       renderModelControls();
@@ -2108,6 +2182,7 @@
   }
 
   window.startStudio = (first, second) => {
+    if (!window.canPair(first,second)) second = null;
     state.duelMode = Boolean(second);
     if (second && ALGO_META[second].type === 'binary' && defaultPresetForAlgo(first) === 'blobs3') {
       state.preset = 'separable';
@@ -2115,6 +2190,9 @@
     if (second) state.duelAlgo = els.duelAlgoSelect.value = second;
     selectAlgo(first, Boolean(second && ALGO_META[second].type === 'binary' && defaultPresetForAlgo(first) === 'blobs3'));
   };
+  window.addEventListener('mlas:view-change', () => {
+    if (state.running) stopAnimation();
+  });
   window.selectAlgo = selectAlgo;
   window.addEventListener('mlas:theme-change', () => {
     if (els.canvas) {

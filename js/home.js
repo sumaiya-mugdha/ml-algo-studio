@@ -26,7 +26,7 @@
     let w1 = 0.4, w2 = -0.4, b = 0;
     const lr = 0.22;
     const n = heroPoints.length || 1;
-    const steps = Number(document.getElementById('heroStep').value);
+    const steps = 80;
     for (let iter = 0; iter < steps; iter++) {
       let g1 = 0, g2 = 0, gb = 0;
       for (let i = 0; i < heroPoints.length; i++) {
@@ -41,11 +41,6 @@
       b -= (lr / n) * gb;
     }
     heroW = { w1, w2, b };
-    const loss = heroPoints.reduce((sum,p) => {
-      const z = w1*p.x + w2*p.y + b;
-      return sum + Math.max(z,0) - p.c*z + Math.log1p(Math.exp(-Math.abs(z)));
-    },0)/n;
-    document.getElementById('heroProgress').textContent = `Step ${steps}/80 · Log loss ${loss.toFixed(4)}`;
   }
 
   function drawHeroCanvas() {
@@ -103,7 +98,8 @@
     const borderStroke = isDark ? '#0f131a' : '#ffffff';
     for (const p of heroPoints) {
       ctx.beginPath();
-      ctx.arc(toPx(p.x), toPy(p.y), 5.2, 0, Math.PI * 2);
+      if (p.c === 0) ctx.arc(toPx(p.x), toPy(p.y), 5.2, 0, Math.PI * 2);
+      else ctx.rect(toPx(p.x)-4.7, toPy(p.y)-4.7, 9.4, 9.4);
       ctx.fillStyle = p.c === 0 ? '#0072b2' : '#e69f00';
       ctx.fill();
       ctx.strokeStyle = borderStroke;
@@ -180,19 +176,11 @@
         <div class="home-hero-visual">
           <div class="hero-canvas-card portal-card">
             <div class="hero-canvas-bar">
-              <span class="hero-canvas-title">Click to add points</span>
+              <span class="hero-canvas-title">Click to add a point</span>
               <span class="coord-readout" id="heroAccBadge">Training accuracy</span>
             </div>
             <div class="hero-canvas-wrap">
-              <canvas id="heroCanvas" tabindex="0" aria-label="Interactive 2D linear classifier canvas. Click to add points."></canvas>
-            </div>
-            <div class="descent-track">
-              <label for="heroStep">Gradient descent</label>
-              <output id="heroProgress" for="heroStep"></output>
-              <input type="range" min="0" max="80" step="1" value="0" id="heroStep">
-              <button type="button" class="btn btn-sm" id="heroPrev">Previous</button>
-              <button type="button" class="btn btn-sm" id="heroPlay">Play</button>
-              <button type="button" class="btn btn-sm" id="heroNext">Next</button>
+              <canvas id="heroCanvas" tabindex="0" aria-label="Interactive 2D linear classifier canvas. Click to add a point."></canvas>
             </div>
             <div class="hero-canvas-controls">
               <div class="hero-class-toggle" role="group" aria-label="Point class">
@@ -247,6 +235,7 @@
           topics.close();
           window.MLPortal.openAlgorithm(btn.dataset.topic);
         });
+        topics.onclose = () => { if (!root.closest('.hidden')) card.focus({preventScroll:true}); };
         topics.showModal();
       };
     });
@@ -268,35 +257,17 @@
     const classABtn = document.getElementById('heroClassABtn');
     const classBBtn = document.getElementById('heroClassBBtn');
     const resetBtn = document.getElementById('heroResetBtn');
-    if (classABtn && classBBtn) {
-      classABtn.addEventListener('click', () => { heroClass = 0; classABtn.classList.add('active'); classBBtn.classList.remove('active'); });
-      classBBtn.addEventListener('click', () => { heroClass = 1; classBBtn.classList.add('active'); classABtn.classList.remove('active'); });
+    function selectClass(label) {
+      heroClass = label;
+      [classABtn, classBBtn].forEach((btn,i) => {
+        btn.setAttribute('aria-pressed', String(label === i));
+        btn.classList.toggle('active',label === i);
+      });
     }
-    const slider = document.getElementById('heroStep');
-    const play = document.getElementById('heroPlay');
-    let timer;
-    function stop() {
-      clearInterval(timer);
-      timer = null;
-      play.textContent = 'Play';
-    }
-    function seek(step) {
-      slider.value = step;
-      fitHeroLogistic();
-      drawHeroCanvas();
-      if (Number(slider.value) === 80) stop();
-    }
-    play.onclick = () => {
-      if (timer) return stop();
-      if (Number(slider.value) === 80) seek(0);
-      play.textContent = 'Pause';
-      timer = setInterval(() => seek(Number(slider.value)+1), 180);
-    };
-    slider.oninput = () => { stop(); seek(slider.value); };
-    document.getElementById('heroPrev').onclick = () => { stop(); seek(Number(slider.value)-1); };
-    document.getElementById('heroNext').onclick = () => { stop(); seek(Number(slider.value)+1); };
-    resetBtn.onclick = () => { stop(); slider.value = 0; seedHeroPoints(); drawHeroCanvas(); };
-    window.addEventListener('mlas:view-change',stop);
+    classABtn.onclick = () => selectClass(0);
+    classBBtn.onclick = () => selectClass(1);
+    selectClass(0);
+    resetBtn.onclick = () => { selectClass(0); seedHeroPoints(); drawHeroCanvas(); };
 
     heroCanvasEl = document.getElementById('heroCanvas');
     if (heroCanvasEl) {

@@ -26,6 +26,9 @@
       const slot = names.findIndex(v => v === undefined);
       names[slot < 0 ? names.length : slot] = name;
     }
+    // Encode sparse IDs (e.g. 0, 2) contiguously without losing exported names.
+    const dense = names.filter(name => name !== undefined);
+    names.splice(0,names.length,...dense);
     const points = rows.map(({x,y,name}) => ({x,y,label:names.indexOf(name)}));
     return {points,names};
   }

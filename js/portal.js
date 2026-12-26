@@ -134,30 +134,44 @@
   function chooseModels() {
     const list = getEl('studioChoices');
     const start = getEl('beginStudio');
-    const standalone = ['linear_reg','kmeans','pca'];
+    const note = getEl('pairNote');
+    const chosen = new Set();
+    const entries = window.MLCatalog.ALGORITHMS;
     list.replaceChildren();
     start.disabled = true;
-    const chosen = new Set();
-    for (const item of window.MLCatalog.ALGORITHMS.filter(a => a.mode === 'studio')) {
+    start.textContent = 'Start';
+    note.textContent = 'Choose any of the 31 topics.';
+    for (const item of entries) {
       const button = document.createElement('button');
       button.className = 'btn';
       button.textContent = item.title;
-      button.value = item.studioId;
+      button.value = item.studioId || item.id;
       button.setAttribute('aria-pressed', 'false');
       button.onclick = () => {
         if (chosen.has(button.value)) chosen.delete(button.value);
         else chosen.add(button.value);
+        const [first] = chosen;
+        const canCompare = entries.some(a => window.canPair(first,a.studioId));
+        note.textContent = chosen.size === 2 ? '2 selected · Both classifiers use the same points.' :
+          chosen.size === 0 ? 'Choose any of the 31 topics.' :
+          canCompare ? '1 selected · Choose another highlighted classifier or start solo. Other topics use different inputs.' :
+          '1 selected · Single mode. This topic has its own data or controls.';
         for (const b of list.children) {
-          b.setAttribute('aria-pressed', String(chosen.has(b.value)));
-          b.disabled = !chosen.has(b.value) && (chosen.size === 2 ||
-            (chosen.size === 1 && (standalone.includes(b.value) || standalone.includes([...chosen][0]))));
+          const selected = chosen.has(b.value);
+          b.setAttribute('aria-pressed', String(selected));
+          b.disabled = !selected && (chosen.size === 2 || (chosen.size === 1 && !window.canPair(first,b.value)));
         }
         start.disabled = !chosen.size;
         start.textContent = chosen.size === 2 ? 'Compare models' : 'Start';
       };
       list.append(button);
     }
-    start.onclick = () => openStudio(...chosen);
+    start.onclick = () => {
+      const [first,second] = chosen;
+      if (!first) return;
+      if (!window.MLCatalog.getByStudioId(first)) return openLab(first);
+      openStudio(first,second);
+    };
   }
 
   function openStudio(studioId, second) {
