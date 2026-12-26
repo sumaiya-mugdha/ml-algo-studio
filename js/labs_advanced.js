@@ -156,11 +156,12 @@
         const c = themeColors();
         const { ctx, w, h } = setupCanvas(canvas);
 
-        const pts = s.points || this.getDefaultPoints(s.dataset || 'moons', s.samples || 40, s.noise || 0.15);
-        s.points = pts;
+        s.points ??= this.getDefaultPoints(s.dataset || 'moons', s.samples || 40, s.noise || 0.15);
 
         const kVal = typeof s.k === 'number' ? s.k : 5;
 
+        // Use the same deterministic, stratified split for every classifier.
+        const {train: pts, test} = window.MLAlgorithms.splitArena(s.points);
         // 1. Fit Model 1: Logistic Regression (Linear)
         let w1 = 0, w2 = 0, b = 0;
         const n = pts.length || 1;
@@ -182,97 +183,18 @@
         const predLogistic = (x, y) => (w1 * x + w2 * y + b >= 0 ? 1 : 0);
 
         // 2. Fit Model 2: KNN
-        const predKNN = (x, y) => {
-          if (!pts.length) return 0;
-          const dists = pts.map((p) => ({ dist: (p.x - x) ** 2 + (p.y - y) ** 2, label: p.label }));
-          dists.sort((a, b) => a.dist - b.dist);
-          const topK = dists.slice(0, Math.min(kVal, dists.length));
-          let sum = 0;
-          for (const d of topK) sum += d.label;
-          return sum >= topK.length / 2 ? 1 : 0;
-        };
+        const predKNN = (x,y) => window.MLAlgorithms.predictKNN(pts, {x,y}, kVal, 'euclidean').label;
 
-        // 3. Fit Model 3: Non-Linear RBF SVM (Dual RBF kernel classifier)
-        const gamma = 0.38;
-        const alphas = new Float32Array(pts.length);
-        for (let iter = 0; iter < 30; iter++) {
-          for (let i = 0; i < pts.length; i++) {
-            const pi = pts[i];
-            const yi = pi.label === 1 ? 1 : -1;
-            let score = 0;
-            for (let j = 0; j < pts.length; j++) {
-              if (alphas[j] !== 0) {
-                const yj = pts[j].label === 1 ? 1 : -1;
-                const d2 = (pi.x - pts[j].x) ** 2 + (pi.y - pts[j].y) ** 2;
-                score += alphas[j] * yj * Math.exp(-gamma * d2);
-              }
-            }
-            if (yi * score <= 1.0) {
-              alphas[i] = Math.min(2.5, alphas[i] + 0.15);
-            }
-          }
-        }
-        const predRBF = (x, y) => {
-          let score = 0;
-          for (let i = 0; i < pts.length; i++) {
-            if (alphas[i] !== 0) {
-              const yi = pts[i].label === 1 ? 1 : -1;
-              const d2 = (x - pts[i].x) ** 2 + (y - pts[i].y) ** 2;
-              score += alphas[i] * yi * Math.exp(-gamma * d2);
-            }
-          }
-          return score >= 0 ? 1 : 0;
-        };
+        const svm = window.MLAlgorithms.fitRBF(pts);
+        const predRBF = (x, y) => svm({x, y});
 
-        // 4. Fit Model 4: Decision Tree (Orthogonal Gini splits)
-        function buildTree(subpts, depth) {
-          if (!subpts.length || depth >= 3) {
-            const c1 = subpts.filter((p) => p.label === 1).length;
-            return { leaf: true, label: c1 >= subpts.length - c1 ? 1 : 0 };
-          }
-          let bestGini = 1.0, bestFeature = 'x', bestThresh = 0;
-          for (const feat of ['x', 'y']) {
-            for (let i = 0; i < subpts.length; i++) {
-              const th = subpts[i][feat];
-              const left = subpts.filter((p) => p[feat] <= th);
-              const right = subpts.filter((p) => p[feat] > th);
-              if (!left.length || !right.length) continue;
-              const giniOf = (arr) => {
-                const p1 = arr.filter((p) => p.label === 1).length / arr.length;
-                return 1 - p1 * p1 - (1 - p1) * (1 - p1);
-              };
-              const g = (left.length / subpts.length) * giniOf(left) + (right.length / subpts.length) * giniOf(right);
-              if (g < bestGini) {
-                bestGini = g;
-                bestFeature = feat;
-                bestThresh = th;
-              }
-            }
-          }
-          if (bestGini >= 0.49) {
-            const c1 = subpts.filter((p) => p.label === 1).length;
-            return { leaf: true, label: c1 >= subpts.length - c1 ? 1 : 0 };
-          }
-          return {
-            leaf: false,
-            feature: bestFeature,
-            thresh: bestThresh,
-            left: buildTree(subpts.filter((p) => p[bestFeature] <= bestThresh), depth + 1),
-            right: buildTree(subpts.filter((p) => p[bestFeature] > bestThresh), depth + 1)
-          };
-        }
-        const treeRoot = buildTree(pts, 0);
-        function evalTree(node, x, y) {
-          if (node.leaf) return node.label;
-          const val = node.feature === 'x' ? x : y;
-          return val <= node.thresh ? evalTree(node.left, x, y) : evalTree(node.right, x, y);
-        }
-        const predTree = (x, y) => evalTree(treeRoot, x, y);
+        const tree = window.MLAlgorithms.fitDecisionTree(pts, 3, 2);
+        const predTree = (x, y) => window.MLAlgorithms.predictTree(tree, {x,y});
 
         const models = [
-          { title: 'Logistic Regression (Linear)', pred: predLogistic, acc: 0, desc: 'Straight hyperlane cut' },
+          { title: 'Logistic Regression (Linear)', pred: predLogistic, acc: 0, desc: 'Straight hyperplane cut' },
           { title: `KNN (K=${kVal})`, pred: predKNN, acc: 0, desc: 'Localized Voronoi islands' },
-          { title: 'SVM (RBF Kernel)', pred: predRBF, acc: 0, desc: 'Smooth curved non-linear contour' },
+          { title: 'RBF SVM', pred: predRBF, acc: 0, desc: 'Smooth curved non-linear contour' },
           { title: 'Decision Tree (Depth 3)', pred: predTree, acc: 0, desc: 'Axis-aligned orthogonal splits' }
         ];
 
@@ -309,6 +231,7 @@
           }
           m.acc = Math.round((ok / Math.max(1, pts.length)) * 100);
 
+          m.test = test.length ? Math.round(100 * test.filter(p => m.pred(p.x,p.y) === p.label).length / test.length) + '%' : '—';
           // Sub-panel border
           ctx.strokeStyle = c.axis;
           ctx.lineWidth = 1.2;
@@ -323,26 +246,23 @@
 
           ctx.fillStyle = c.ink;
           ctx.font = '600 11px system-ui, sans-serif';
-          ctx.fillText(`${m.title} · ${m.acc}%`, ox + 12, oy + 21);
+          ctx.fillText(`${m.title}`, ox + 12, oy + 21);
 
-          // Plot points in this quadrant
-          for (const p of pts) {
+          // Held-out points use a larger radius.
+          for (const p of s.points) {
             ctx.fillStyle = p.label === 0 ? c.blue : c.orange;
             ctx.strokeStyle = c.dark ? '#ffffff' : '#000000';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.arc(tx(p.x), ty(p.y), 4.2, 0, Math.PI * 2);
+            ctx.arc(tx(p.x), ty(p.y), test.includes(p) ? 6 : 4.2, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }
         });
 
         ui.setMetrics([
-          { label: 'Dataset', value: s.dataset === 'circles' ? 'Concentric Rings' : s.dataset === 'xor' ? 'XOR Quadrants' : 'Two Moons' },
-          { label: 'Logistic Acc', value: `${models[0].acc}%` },
-          { label: 'KNN Acc', value: `${models[1].acc}%` },
-          { label: 'RBF SVM Acc', value: `${models[2].acc}%` },
-          { label: 'Tree Acc', value: `${models[3].acc}%` }
+          { label: 'Train / test (larger dots)', value: `${pts.length} / ${test.length}` },
+          ...models.map(m => ({label: m.title + ' · train / test', value: `${m.acc}% / ${m.test}`}))
         ]);
       }
     },
@@ -745,7 +665,7 @@
         ui.setMetrics([
           { label: 'Bagged Trees', value: `${numTrees} trees` },
           { label: 'Tree Depth', value: `Depth ${maxDepth}` },
-          { label: 'Ensemble Accuracy', value: `${acc}%` },
+          { label: 'Ensemble train accuracy', value: `${acc}%` },
           { label: 'Variance Effect', value: numTrees === 1 ? 'High Variance (Boxy)' : 'Smoothed (Averaged)' },
           { label: 'Dataset Size', value: `${pts.length} points` }
         ]);
@@ -928,7 +848,7 @@
         const acc = Math.round((ok / Math.max(1, pts.length)) * 100);
         ui.setMetrics([
           { label: 'Stumps Chained', value: `${stumps.length} rounds` },
-          { label: 'Ensemble Accuracy', value: `${acc}%` },
+          { label: 'Ensemble train accuracy', value: `${acc}%` },
           { label: 'Max Point Weight', value: `${(maxW * 100).toFixed(1)}%` },
           { label: 'Injected Outliers', value: `${s.noise || 0}` }
         ]);

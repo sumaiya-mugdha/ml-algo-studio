@@ -1,5 +1,5 @@
 // Pure Vanilla JS implementations of 11 Machine Learning algorithms
-// Coordinate space: x in [-5, 5], y in [-5, 5]
+// Fit models in the original data coordinates.
 
 (function (root) {
   function createPRNG(seed) {
@@ -52,7 +52,7 @@
       num += dx * (p.y - my);
       den += dx * dx;
     }
-    const w = den < 1e-9 ? 0 : num / den;
+    const w = den === 0 ? 0 : num / den;
     const b = my - w * mx;
     return evalLinearRegression(points, w, b, 0, []);
   }
@@ -87,11 +87,11 @@
       ssRes += (p.y - pred) ** 2;
       ssTot += (p.y - my) ** 2;
     }
-    const mse = clampFinite(ssRes / n, 1e5);
+    const mse = ssRes / n;
     const rmse = Math.sqrt(mse);
-    const r2 = ssTot < 1e-9 ? 1 : Math.max(-9.99, 1 - ssRes / ssTot);
+    const r2 = ssTot === 0 ? (ssRes === 0 ? 1 : 0) : 1 - ssRes / ssTot;
     const lossHistory = epoch > 0 ? [...prevHistory.slice(-79), mse] : [mse];
-    return { w, b, mse, rmse, r2, epoch, lossHistory, diverged: diverged || mse > 500, valid: n >= 2 };
+    return { w, b, mse, rmse, r2, epoch, lossHistory, diverged: diverged || !Number.isFinite(mse), valid: n >= 2 };
   }
 
   function getOLSResiduals(points, model) {
@@ -771,11 +771,12 @@
     const disc = Math.sqrt(Math.max(0, (trace * trace) / 4 - det));
     const l1 = trace / 2 + disc;
     const l2 = Math.max(0, trace / 2 - disc);
-    let v1 = Math.abs(cxy) > 1e-8 ? [l1 - cyy, cxy] : (cxx >= cyy ? [1, 0] : [0, 1]);
+    let v1 = cxy !== 0 ? (cxx >= cyy ? [l1 - cyy, cxy] : [cxy, l1 - cxx]) : (cxx >= cyy ? [1, 0] : [0, 1]);
     const len1 = Math.hypot(v1[0], v1[1]) || 1;
     const pc1 = [v1[0] / len1, v1[1] / len1];
     const pc2 = [-pc1[1], pc1[0]];
-    const tot = l1 + l2 || 1;
+    if (trace === 0) return { valid: false, mx, my, pc1, pc2, var1: 0, var2: 0, ratio1: 0, ratio2: 0 };
+    const tot = l1 + l2;
     return { valid: true, mx, my, pc1, pc2, var1: l1, var2: l2, ratio1: l1 / tot, ratio2: l2 / tot };
   }
 
@@ -821,7 +822,60 @@
     return null;
   }
 
+  function splitArena(points) {
+    const random = createPRNG(42);
+    const train = [], test = [];
+    for (const label of new Set(points.map(p => p.label))) {
+      const group = points.filter(p => p.label === label);
+      for (let i = group.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i+1));
+        [group[i],group[j]] = [group[j],group[i]];
+      }
+      const size = group.length < 2 ? 0 : Math.max(1, Math.round(group.length * 0.2));
+      test.push(...group.slice(0,size));
+      train.push(...group.slice(size));
+    }
+    return {train,test};
+  }
+
+  // Pairwise dual ascent for C-SVC. Signed weights sum to zero after each update.
+  function fitRBF(points, gamma = 0.38, C = 2.5) {
+    const n = points.length;
+    if (!n || points.every(p => p.label === points[0].label)) {
+      return () => points[0]?.label ?? 0;
+    }
+    const kernel = (a,b) => Math.exp(-gamma * dist2(a,b));
+    const K = points.map(p => points.map(q => kernel(p,q)));
+    const lo = points.map(p => p.label ? 0 : -C);
+    const hi = lo.map(v => v+C);
+    const beta = new Float64Array(n);
+    // Gradient with respect to beta = y - K beta.
+    const g = points.map(p => p.label ? 1 : -1);
+    let bias = 0;
+    for (let iter = 0; iter < 5000; iter++) {
+      let i = -1, j = -1;
+      for (let k = 0; k < n; k++) {
+        if (beta[k] < hi[k]-1e-10 && (i < 0 || g[k] > g[i])) i = k;
+        if (beta[k] > lo[k]+1e-10 && (j < 0 || g[k] < g[j])) j = k;
+      }
+      bias = (g[i]+g[j])/2;
+      if (g[i]-g[j] <= 1e-5) break;
+      const step = Math.min(hi[i]-beta[i], beta[j]-lo[j],
+        (g[i]-g[j])/Math.max(1e-12,2-2*K[i][j]));
+      beta[i] += step;
+      beta[j] -= step;
+      for (let k = 0; k < n; k++) g[k] -= step*(K[i][k]-K[j][k]);
+    }
+    return q => {
+      let score = bias;
+      for (let i = 0; i < n; i++) if (beta[i]) score += beta[i]*kernel(points[i],q);
+      return score >= 0 ? 1 : 0;
+    };
+  }
+
   const api = {
+    fitRBF,
+    splitArena,
     createPRNG,
     fitLinearRegressionOLS,
     stepLinearRegressionGD,

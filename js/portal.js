@@ -4,14 +4,13 @@
 
 (function () {
   const THEME_KEY = 'mlas_theme';
-  const SURFACE_KEY = 'mlas_surface';
+  const initialModel = new URLSearchParams(window.location.search).get('algo');
   const VALID_VIEWS = ['home', 'visualizations', 'studio', 'lab', 'path', 'glossary', 'about'];
 
   const state = {
     view: 'home',
     labId: null,
     theme: 'light',
-    surface: 'soft',
     searchOpen: false,
     mobileMenuOpen: false
   };
@@ -38,31 +37,17 @@
     window.dispatchEvent(new CustomEvent('mlas:theme-change', { detail: { theme: state.theme } }));
   }
 
-  function applySurface(surface) {
-    state.surface = surface === 'flat' ? 'flat' : 'soft';
-    document.documentElement.setAttribute('data-surface', state.surface);
-    try { localStorage.setItem(SURFACE_KEY, state.surface); } catch (_) {}
-
-    const btn = getEl('surfaceToggleBtn');
-    if (btn) {
-      btn.setAttribute('aria-pressed', String(state.surface === 'flat'));
-      const label = btn.querySelector('.mode-btn-text');
-      if (label) label.textContent = state.surface === 'flat' ? 'Flat' : 'Soft';
-    }
-    window.dispatchEvent(new CustomEvent('mlas:surface-change', { detail: { surface: state.surface } }));
-  }
-
   function initPreferences() {
-    let savedTheme = null, savedSurface = null;
+    let savedTheme = null;
     try {
       savedTheme = localStorage.getItem(THEME_KEY);
-      savedSurface = localStorage.getItem(SURFACE_KEY);
+
     } catch (_) {}
     if (!savedTheme) {
       savedTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
     applyTheme(savedTheme);
-    applySurface(savedSurface || 'soft');
+
   }
 
   function parseRouteFromLocation(hashOverride) {
@@ -128,6 +113,13 @@
     }
 
     if (target === 'studio') {
+      const picking = !opts.selected && !(opts.keepScroll && initialModel && window.MLCatalog.getByStudioId(initialModel));
+      getEl('studioChooser').hidden = !picking;
+      getEl('workspace').hidden = picking;
+      if (picking) {
+        window.history.replaceState(null, '', window.location.pathname + '#studio');
+        chooseModels();
+      }
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     } else if (target === 'path') {
       if (window.MLPages && typeof window.MLPages.renderLearningPath === 'function') {
@@ -139,15 +131,38 @@
     if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  function openStudio(studioId) {
-    setView('studio');
-    if (studioId) {
-      const select = getEl('algoSelect');
-      if (select && select.value !== studioId) {
-        select.value = studioId;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+  function chooseModels() {
+    const list = getEl('studioChoices');
+    const start = getEl('beginStudio');
+    const standalone = ['linear_reg','kmeans','pca'];
+    list.replaceChildren();
+    start.disabled = true;
+    const chosen = new Set();
+    for (const item of window.MLCatalog.ALGORITHMS.filter(a => a.mode === 'studio')) {
+      const button = document.createElement('button');
+      button.className = 'btn';
+      button.textContent = item.title;
+      button.value = item.studioId;
+      button.setAttribute('aria-pressed', 'false');
+      button.onclick = () => {
+        if (chosen.has(button.value)) chosen.delete(button.value);
+        else chosen.add(button.value);
+        for (const b of list.children) {
+          b.setAttribute('aria-pressed', String(chosen.has(b.value)));
+          b.disabled = !chosen.has(b.value) && (chosen.size === 2 ||
+            (chosen.size === 1 && (standalone.includes(b.value) || standalone.includes([...chosen][0]))));
+        }
+        start.disabled = !chosen.size;
+        start.textContent = chosen.size === 2 ? 'Compare models' : 'Start';
+      };
+      list.append(button);
     }
+    start.onclick = () => openStudio(...chosen);
+  }
+
+  function openStudio(studioId, second) {
+    setView('studio', {selected: !!studioId});
+    if (studioId) window.startStudio(studioId, second);
   }
 
   function openLab(labId) {
@@ -267,9 +282,6 @@
     const themeBtn = getEl('themeToggleBtn');
     if (themeBtn) themeBtn.addEventListener('click', () => applyTheme(state.theme === 'dark' ? 'light' : 'dark'));
 
-    const surfaceBtn = getEl('surfaceToggleBtn');
-    if (surfaceBtn) surfaceBtn.addEventListener('click', () => applySurface(state.surface === 'flat' ? 'soft' : 'flat'));
-
     const mobileBtn = getEl('mobileMenuBtn');
     if (mobileBtn) mobileBtn.addEventListener('click', () => toggleMobileMenu());
 
@@ -344,7 +356,7 @@
     openSearch,
     closeSearch,
     applyTheme,
-    applySurface,
+
     parseRouteFromLocation,
     getState: () => ({ ...state })
   };

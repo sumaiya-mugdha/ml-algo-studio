@@ -430,7 +430,7 @@
       pointControls: { label: 'Start Position', resetLabel: 'Reset Start' },
       controls: [
         { id: 'lr', label: 'Learning Rate (η)', min: 0.02, max: 1.25, step: 0.02, value: 0.18 },
-        { id: 'steps', label: 'Iterations', min: 1, max: 40, step: 1, value: 18 }
+        { id: 'steps', label: 'Iteration', min: 0, max: 40, step: 1, value: 0 }
       ],
       breakIt: {
         label: 'Set η = 1.15 (Diverge)',
@@ -458,7 +458,7 @@
         delete s.startX;
         delete s.startY;
         s.lr = 0.18;
-        s.steps = 18;
+        s.steps = 0;
       },
       render(canvas, s, ui) {
         const c = themeColors();
@@ -504,7 +504,9 @@
         ui.setMetrics([
           { label: 'Start (w₀, b₀)', value: `(${path[0].x.toFixed(2)}, ${path[0].y.toFixed(2)})` },
           { label: 'Status', value: diverged ? 'Diverged!' : finalLoss < 0.05 ? 'Converged' : 'Descending' },
-          { label: 'Final Loss', value: diverged ? '∞' : finalLoss.toFixed(4) },
+          { label: 'Current (w, b)', value: diverged ? 'Out of range' : `(${x.toFixed(4)}, ${y.toFixed(4)})` },
+          { label: 'Gradient', value: diverged ? '—' : `(${x.toFixed(4)}, ${(3.6*y).toFixed(4)})` },
+          { label: 'Loss', value: diverged ? 'Out of range' : finalLoss.toFixed(4) },
           { label: 'Steps Taken', value: String(path.length - 1) }
         ]);
       }

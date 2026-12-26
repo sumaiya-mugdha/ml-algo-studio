@@ -68,7 +68,17 @@
     });
   }
 
+  let timer;
+  function pause() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    const button = document.getElementById('gdPlay');
+    if (button) button.textContent = 'Play';
+  }
+  window.addEventListener('mlas:view-change', pause);
+
   function openLab(id) {
+    pause();
     const root = document.getElementById('labRoot');
     const reg = window.MLLabsRegistry || {};
     const def = reg[id];
@@ -152,6 +162,12 @@
             <div class="panel-card">
               <h2 class="section-label">Controls</h2>
               ${controlsHtml}
+              ${id === 'gradient-descent' ? `<div class="toolbar-group">
+                <button class="btn btn-sm" id="gdPrev">Previous</button>
+                <button class="btn btn-sm btn-primary" id="gdPlay">Play</button>
+                <button class="btn btn-sm" id="gdNext">Next</button>
+                <button class="btn btn-sm" id="gdBack">Step 0</button>
+              </div>` : ''}
             </div>
 
             ${
@@ -235,6 +251,24 @@
       });
     });
 
+    if (id === 'gradient-descent') {
+      const step = n => {
+        activeState.steps = Math.max(0,Math.min(40,n));
+        syncControlsUI(def);
+        redraw();
+        if (n >= 40 || document.getElementById('labMetrics').textContent.includes('Diverged')) pause();
+      };
+      document.getElementById('gdPlay').onclick = () => {
+        if (timer) return pause();
+        if (activeState.steps >= 40) step(0);
+        document.getElementById('gdPlay').textContent = 'Pause';
+        timer = setInterval(() => step(activeState.steps + 1), 500);
+      };
+      document.getElementById('gdNext').onclick = () => { pause(); step(activeState.steps+1); };
+      document.getElementById('gdPrev').onclick = () => { pause(); step(activeState.steps-1); };
+      document.getElementById('gdBack').onclick = () => { pause(); step(0); };
+      root.querySelectorAll('input,button:not(#gdPlay)').forEach(el => el.addEventListener('click',pause));
+    }
     const breakBtn = document.getElementById('labBreakBtn');
     const resetBtn = document.getElementById('labResetBtn');
     const banner = document.getElementById('labBreakBanner');
