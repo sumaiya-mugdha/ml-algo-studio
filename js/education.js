@@ -199,7 +199,7 @@ if __name__ == "__main__":
           id: 'logistic_reg',
           name: 'Logistic Regression',
           badge: 'Binary Classification',
-          reason: 'Passes the linear equation $z = w x + b$ through the nonlinear sigmoid function $\\sigma(z)$ to predict calibrated probabilities for classification.'
+          reason: 'Passes the linear equation $z = w x + b$ through the nonlinear sigmoid function $\\sigma(z)$ to predict estimated probabilities for classification.'
         },
         {
           id: 'pca',
@@ -214,7 +214,7 @@ if __name__ == "__main__":
       title: 'Logistic Regression (Binary Classification)',
       category: 'Supervised Classification (Probabilistic)',
       difficulty: 'Beginner',
-      summary: 'Logistic Regression models binary categorical outcomes by passing an affine linear combination of features through the nonlinear sigmoid (logistic) link function. It is the foundational baseline for probability estimation, clinical trials, and credit risk assessment.',
+      summary: 'Each point gets a score z. The sigmoid turns that score into a probability. Log loss measures how much the prediction missed the true class.',
       prerequisites: [
         'Linear Combinations ($z = \\mathbf{w}^T \\mathbf{x} + b$)',
         'Sigmoid Function ($\\sigma(z) = \\frac{1}{1 + e^{-z}}$)',
@@ -222,7 +222,7 @@ if __name__ == "__main__":
         'Gradient Descent Optimization'
       ],
       math: {
-        intro: 'Unlike Linear Regression which predicts unbounded continuous values, Logistic Regression maps raw scores $z \\in (-\\infty, +\\infty)$ onto calibrated probabilities $P(y=1|\\mathbf{x}) \\in (0, 1)$ using the S-shaped sigmoid curve.',
+        intro: 'Add the two weighted coordinates and the intercept to get z. A score of zero gives a probability of 0.5 and a loss of about 0.693 for either label.',
         equations: [
           {
             name: 'Sigmoid Hypothesis Function',
@@ -245,7 +245,7 @@ if __name__ == "__main__":
           {
             name: 'Linear Decision Boundary Equation',
             latex: 'w_1 x_1 + w_2 x_2 + b = 0 \\implies x_2 = -\\frac{w_1}{w_2} x_1 - \\frac{b}{w_2}',
-            description: 'The decision boundary is strictly a straight 1D hyperplane in 2D space where predicted log-odds equal zero.',
+            description: 'The boundary is where z = 0. Solve for the second coordinate only if its weight is nonzero. If only the first weight is nonzero, the line is vertical.',
             canvasConnection: 'The solid dividing line separating the blue and orange shaded regions on canvas.'
           }
         ],
@@ -557,7 +557,7 @@ if __name__ == "__main__":
           id: 'logistic_reg',
           name: 'Logistic Regression',
           badge: 'Probabilistic Classification',
-          reason: 'Smooths the boundary using cross-entropy and outputs calibrated probabilities rather than hard margin distances.'
+          reason: 'Smooths the boundary using cross-entropy and outputs estimated probabilities rather than hard margin distances.'
         },
         {
           id: 'neural_net',
@@ -2171,17 +2171,17 @@ if __name__ == "__main__":
 
     'what-is-a-model': {
       id: 'what-is-a-model',
-      title: 'What Is a Model?',
+      title: 'Equation of a Line',
       category: 'Foundations',
       difficulty: 'Beginner',
-      summary: 'In machine learning, a model is a parameterized mathematical mapping $f_\\theta(x)$ that transforms observed inputs $x$ into predicted targets $\\hat{y}$. Rather than manually writing hard-coded if-else logic, learning algorithms optimize parameter weights $\\theta = (w, b)$ against training data so that predictions mirror the underlying data-generating process.',
+      summary: 'A straight line follows y = wx + b. Move one unit to the right and the height changes by w. The height at x = 0 is b.',
       prerequisites: [
         'Slope-Intercept Equation ($y = mx + b$)',
         'Input Features ($x$) vs. Target Labels ($y$)',
         'Prediction Residuals ($e = y - \\hat{y}$)'
       ],
       math: {
-        intro: 'A mathematical model approximates an unknown data-generating function $y = f^*(x) + \\epsilon$ using an adjustable hypothesis function $f_\\theta(x)$. The goal is to discover parameters $\\theta$ that minimize the discrepancy between true targets and model predictions.',
+        intro: 'For example, w = 2 and b = 1 give a height of 5 at x = 2. Raising b to 2 moves every prediction up by one. The observed points stay still.',
         equations: [
           {
             name: 'Linear Hypothesis Function',
@@ -2470,7 +2470,7 @@ if __name__ == "__main__":
       related: [
         {
           id: 'what-is-a-model',
-          name: 'What Is a Model?',
+          name: 'Equation of a Line',
           badge: 'Prerequisite',
           reason: 'Review the fundamentals of hypothesis functions, parameter weights, and residual errors.'
         },
@@ -2625,12 +2625,6 @@ if __name__ == "__main__":
       ],
       related: [
         {
-          id: 'optimizers',
-          name: 'Optimizers (SGD · Momentum · Adam)',
-          badge: 'Advanced Optimization',
-          reason: 'See how momentum and adaptive learning rates overcome narrow ravines and flat saddle points.'
-        },
-        {
           id: 'loss-functions',
           name: 'Loss Functions (MSE vs. MAE)',
           badge: 'Prerequisite',
@@ -2641,179 +2635,6 @@ if __name__ == "__main__":
           name: 'Linear Regression (Studio)',
           badge: 'Studio Engine',
           reason: 'Watch gradient descent rotate and translate the regression line in real time.'
-        }
-      ]
-    },
-
-    'optimizers': {
-      id: 'optimizers',
-      title: 'Optimizers (SGD · Momentum · Adam)',
-      category: 'Foundations',
-      difficulty: 'Intermediate',
-      summary: 'Advanced optimizers enhance vanilla Gradient Descent with internal memory mechanisms. Momentum accelerates descent through high-curvature ravines using physical inertia; RMSProp scales step sizes inversely by running gradient magnitudes; and Adam (Adaptive Moment Estimation) unites both into the dominant optimizer for deep learning.',
-      prerequisites: [
-        'Gradient Descent ($\\theta \\leftarrow \\theta - \\alpha \\nabla J$)',
-        'Exponentially Weighted Moving Averages (EMA)',
-        'Ill-Conditioned Ravines & Saddle Points'
-      ],
-      math: {
-        intro: 'Standard SGD struggles on ill-conditioned surfaces where gradients along one axis are dramatically steeper than another. Modern optimizers maintain running first and second moment statistics to dampen oscillations and accelerate progress.',
-        equations: [
-          {
-            name: 'Momentum (Inertia Accumulation)',
-            latex: 'v_t = \\beta v_{t-1} + (1 - \\beta) g_t, \\quad \\theta_{t+1} = \\theta_t - \\alpha v_t',
-            description: 'Maintains velocity vector $v_t$ with friction factor $\\beta \\approx 0.9$. Cancels out oscillating vertical forces while compounding horizontal progress.',
-            canvasConnection: 'The orange trajectory slicing cleanly down the narrow ravine while vanilla SGD bounces.'
-          },
-          {
-            name: 'RMSProp (Root Mean Square Scaling)',
-            latex: 's_t = \\gamma s_{t-1} + (1 - \\gamma) g_t^2, \\quad \\theta_{t+1} = \\theta_t - \\frac{\\alpha}{\\sqrt{s_t} + \\epsilon} g_t',
-            description: 'Normalizes steps by running variance $s_t$, automatically shrinking steps in steep directions and amplifying steps in flat directions.',
-            canvasConnection: 'The green trajectory taking balanced diagonal steps across high-curvature contours.'
-          },
-          {
-            name: 'Adam (Adaptive Moment Estimation)',
-            latex: 'm_t = \\beta_1 m_{t-1} + (1 - \\beta_1) g_t, \\; v_t = \\beta_2 v_{t-1} + (1 - \\beta_2) g_t^2, \\; \\theta_{t+1} = \\theta_t - \\frac{\\alpha}{\\sqrt{\\hat{v}_t} + \\epsilon} \\hat{m}_t',
-            description: 'Combines 1st-moment velocity $m_t$ and 2nd-moment variance $v_t$ with bias-correction factors $\\hat{m}_t, \\hat{v}_t$.',
-            canvasConnection: 'The purple path racing smoothly to the global minimum on both ravine and saddle landscapes.'
-          }
-        ],
-        handTrace: {
-          title: 'Trace It by Hand (Momentum vs. Vanilla SGD Acceleration Calculation)',
-          description: 'Let us trace two consecutive steps with constant positive gradient $g_1 = g_2 = 4.0$, comparing Vanilla SGD against Momentum with $\\beta = 0.9$ and learning rate $\\alpha = 0.1$, starting at $\\theta_0 = 10.0$.',
-          points: [
-            'Initial: \\theta_0 = 10.0',
-            'Gradient: g_1 = 4.0, g_2 = 4.0',
-            'Learning rate: \\alpha = 0.1',
-            'Momentum: \\beta = 0.9, v_0 = 0'
-          ],
-          steps: [
-            {
-              step: 'Step 1: Vanilla SGD Step 1 & Step 2',
-              heading: 'Compute updates with constant step size $\\Delta = \\alpha g = 0.4$',
-              latex: '\\theta_1^{\\text{SGD}} = 10.0 - 0.1(4.0) = 9.6, \\quad \\theta_2^{\\text{SGD}} = 9.6 - 0.1(4.0) = 9.2 \\quad (\\text{fixed displacement } \\Delta = 0.40)'
-            },
-            {
-              step: 'Step 2: Momentum Step 1 (Physics Update $v_t = \\beta v_{t-1} + g_t$)',
-              heading: 'Accumulate first velocity component and update parameter',
-              latex: 'v_1 = 0.9(0) + 4.0 = 4.0 \\implies \\theta_1^{\\text{Mom}} = 10.0 - 0.1(4.0) = 9.6'
-            },
-            {
-              step: 'Step 3: Momentum Step 2 (Velocity Acceleration)',
-              heading: 'Add second gradient to stored momentum: velocity compounds!',
-              latex: 'v_2 = 0.9(4.0) + 4.0 = 3.6 + 4.0 = 7.6 \\implies \\theta_2^{\\text{Mom}} = 9.6 - 0.1(7.6) = 9.6 - 0.76 = 8.84'
-            },
-            {
-              step: 'Step 4: Displacement Comparison',
-              heading: 'Compare forward progress made on step 2',
-              latex: '\\Delta_{\\text{SGD}} = 0.40, \\quad \\Delta_{\\text{Mom}} = 0.76 \\implies 1.9\\times \\text{ faster acceleration along consistent gradient direction!}'
-            }
-          ]
-        }
-      },
-      experiments: [
-        {
-          title: 'Stall Vanilla SGD on Flat Saddle Point',
-          setup: 'Switch Surface dropdown from "Narrow Ravine" to "Saddle Point".',
-          whatBreaks: 'Vanilla SGD (blue) freezes completely at the flat zero-gradient saddle plateau; Momentum (orange) and Adam (purple) cruise right through.',
-          whyItBreaks: 'At a saddle point, $\\nabla J \\approx 0$, causing vanilla step $-\\alpha \\nabla J$ to vanish. Optimizers with momentum retain stored velocity $v_{t-1}$ from earlier slopes, propelling them past zero-gradient traps.'
-        },
-        {
-          title: 'Ravine Wall Oscillation under High Learning Rate',
-          setup: 'Select Narrow Ravine with Base LR set to 0.25.',
-          whatBreaks: 'Vanilla SGD bounces frantically between the steep vertical canyon walls without making forward progress down the horizontal valley.',
-          whyItBreaks: 'The vertical gradient is 20× steeper than the horizontal gradient. Without coordinate variance normalization (RMSProp/Adam), vertical updates dominate and induce transverse instability.'
-        }
-      ],
-      code: {
-        filename: 'optimizers.py',
-        snippet: `import numpy as np
-
-class OptimizerComparison:
-    def __init__(self, lr=0.1, beta1=0.9, beta2=0.999, eps=1e-8):
-        self.lr = lr
-        self.b1, self.b2 = beta1, beta2
-        self.eps = eps
-        
-    def step_sgd(self, theta, grad):
-        return theta - self.lr * grad
-        
-    def step_momentum(self, theta, grad, v):
-        v = self.b1 * v + grad
-        theta = theta - self.lr * v
-        return theta, v
-        
-    def step_adam(self, theta, grad, m, v, t):
-        m = self.b1 * m + (1.0 - self.b1) * grad
-        v = self.b2 * v + (1.0 - self.b2) * (grad ** 2)
-        m_hat = m / (1.0 - self.b1 ** t)
-        v_hat = v / (1.0 - self.b2 ** t)
-        theta = theta - self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
-        return theta, m, v
-
-if __name__ == "__main__":
-    opt = OptimizerComparison(lr=0.1)
-    theta_sgd = 10.0
-    theta_mom, v_mom = 10.0, 0.0
-    
-    # 2 steps with constant gradient = 4.0
-    for t in [1, 2]:
-        theta_sgd = opt.step_sgd(theta_sgd, 4.0)
-        theta_mom, v_mom = opt.step_momentum(theta_mom, 4.0, v_mom)
-        print(f"Step {t} -> SGD: {theta_sgd:.2f} | Momentum: {theta_mom:.2f}")`
-      },
-      complexity: [
-        {
-          stage: 'Vanilla SGD Step',
-          time: '$\\mathcal{O}(D)$',
-          space: '$\\mathcal{O}(0)$',
-          notes: 'No auxiliary state vectors required.'
-        },
-        {
-          stage: 'Momentum / RMSProp Step',
-          time: '$\\mathcal{O}(D)$',
-          space: '$\\mathcal{O}(D)$',
-          notes: 'Maintains 1 additional vector (velocity $v$ or squared gradient $s$).'
-        },
-        {
-          stage: 'Adam Step',
-          time: '$\\mathcal{O}(D)$',
-          space: '$\\mathcal{O}(2D)$',
-          notes: 'Maintains 2 auxiliary vectors (first moment $m$ and second moment $v$).'
-        }
-      ],
-      faq: [
-        {
-          q: 'Why are bias correction factors $\\frac{1}{1 - \\beta^t}$ necessary in Adam?',
-          a: 'Because $m_0$ and $v_0$ are initialized to zero vectors, their exponentially moving averages are heavily biased toward zero in initial training iterations. Dividing by $1 - \\beta^t$ normalizes for this warm-up period; as $t \\to \\infty$, the term approaches $1$.'
-        },
-        {
-          q: 'Can Adam ever perform worse than SGD with Momentum?',
-          a: 'Yes. In computer vision tasks, standard SGD with Nesterov Momentum frequently achieves slightly superior test-set generalization compared to Adam, which can sometimes over-adapt to noisy individual coordinate gradients.'
-        },
-        {
-          q: 'What does the epsilon ($\\epsilon$) constant prevent in adaptive optimizers?',
-          a: 'The $\\epsilon$ term (typically $10^{-8}$) is added to the denominator $\\sqrt{v} + \\epsilon$ to prevent division by zero whenever a feature has zero gradient.'
-        }
-      ],
-      related: [
-        {
-          id: 'gradient-descent',
-          name: 'Gradient Descent',
-          badge: 'Prerequisite',
-          reason: 'Review the base mathematical formulation of gradient-directed parameter updates.'
-        },
-        {
-          id: 'neural-network',
-          name: 'Neural Network (MLP)',
-          badge: 'Application',
-          reason: 'See how modern deep networks rely on Adam to optimize millions of weights simultaneously.'
-        },
-        {
-          id: 'backpropagation',
-          name: 'Backpropagation',
-          badge: 'Next Step',
-          reason: 'Learn how analytical gradients are computed through deep computational graphs.'
         }
       ]
     },
@@ -3469,12 +3290,6 @@ if __name__ == "__main__":
           badge: 'Sparsity Alternative',
           reason: 'Compare the circular constraint of Ridge with the cornered diamond of Lasso that zeroes out weights.'
         },
-        {
-          id: 'elastic-net',
-          name: 'Elastic Net',
-          badge: 'Hybrid Penalty',
-          reason: 'Blend Ridge stability and Lasso feature selection into a single unified objective.'
-        }
       ]
     },
 
@@ -3639,184 +3454,10 @@ if __name__ == "__main__":
           reason: 'Compare the diamond polytope of Lasso with the circular constraint of Ridge.'
         },
         {
-          id: 'elastic-net',
-          name: 'Elastic Net',
-          badge: 'Hybrid Evolution',
-          reason: 'Combine Lasso feature selection with Ridge grouping stability for correlated data.'
-        },
-        {
           id: 'linear-regression',
           name: 'Linear Regression (Studio)',
           badge: 'Unregularized',
           reason: 'Inspect unconstrained regression with all features active simultaneously.'
-        }
-      ]
-    },
-
-    'elastic-net': {
-      id: 'elastic-net',
-      title: 'Elastic Net',
-      category: 'Regression',
-      difficulty: 'Advanced',
-      summary: 'Elastic Net linearly combines $L_1$ (Lasso) and $L_2$ (Ridge) penalties via parameter $\\alpha \\in [0, 1]$. While Lasso fails when features are highly correlated (arbitrarily selecting just one) or when $D > N$, Elastic Net overcomes both limitations: its strictly convex quadratic component retains correlated groups together (grouping effect), while its $L_1$ component preserves sparse feature selection.',
-      prerequisites: [
-        'Ridge Regression (L2)',
-        'Lasso Regression (L1)',
-        'Convex Optimization & Strong Convexity',
-        'Coordinate Descent'
-      ],
-      math: {
-        intro: 'Elastic Net resolves the shortcomings of pure Lasso under multicollinearity. By blending an $L_1$ penalty (for sparsity) with a strictly convex $L_2$ penalty (for grouping stability), Elastic Net creates a hybrid constraint geometry that provides the best of both worlds.',
-        equations: [
-          {
-            name: 'Elastic Net Objective Function',
-            latex: 'J_{\\text{EN}}(\\mathbf{w}) = \\frac{1}{2N} \\|\\mathbf{y} - \\mathbf{X}\\mathbf{w}\\|^2_2 + \\lambda \\left( \\alpha \\|\\mathbf{w}\\|_1 + \\frac{1 - \\alpha}{2} \\|\\mathbf{w}\\|^2_2 \\right)',
-            description: 'Hyperparameter $\\lambda \\ge 0$ controls overall penalty strength, while mixing parameter $\\alpha \\in [0, 1]$ transitions between pure Ridge ($\\alpha=0$) and pure Lasso ($\\alpha=1$).',
-            canvasConnection: 'The hybrid constraint ball morphs smoothly from a round circle ($\\alpha=0$) to a sharp diamond ($\\alpha=1$) with rounded corners for $\\alpha \\in (0, 1)$.'
-          },
-          {
-            name: 'Coordinate Descent Update & Double Shrinkage',
-            latex: '\\hat{w}_j = \\frac{\\mathcal{S}_{\\lambda \\alpha}\\left(\\frac{1}{N} \\sum_{i=1}^N x_{ij}(y_i - \\sum_{k \\ne j} x_{ik} w_k)\\right)}{\\frac{1}{N} \\sum_{i=1}^N x_{ij}^2 + \\lambda(1 - \\alpha)}',
-            description: 'Applies soft-thresholding (L1) in the numerator to generate exact zeros, followed by proportional scaling (L2) in the denominator to stabilize variance.',
-            canvasConnection: 'The optimal blue coordinate dot exhibits both corner-locking capability and smooth shrinkage behavior.'
-          },
-          {
-            name: 'Grouping Effect Bound',
-            latex: '|w_i^* - w_j^*| \\le \\frac{\\|\\mathbf{y}\\|_2 \\sqrt{2(1 - r)}}{\\lambda(1 - \\alpha)}, \\quad \\text{where } r = \\mathbf{x}_i^T \\mathbf{x}_j',
-            description: 'If two features are highly correlated ($r \\to 1$), the difference between their optimal weights approaches zero, forcing them into the model together.',
-            canvasConnection: 'Dragging the OLS dot keeps correlated coordinates balanced, unlike Lasso which collapses one to zero.'
-          }
-        ],
-        handTrace: {
-          title: 'Trace It by Hand (Elastic Net Coordinate Step with Double Shrinkage)',
-          description: 'Let feature $j$ have normalized variance $\\frac{1}{N}\\sum x_{ij}^2 = 1.0$, correlation projection $\\rho_j = 3.0$, penalty strength $\\lambda = 1.0$, and mixing ratio $\\alpha = 0.5$. Let us compute regularized weight $w_j^*$.',
-          points: [
-            '\\frac{1}{N}\\sum x_{ij}^2 = 1.0',
-            '\\rho_j = 3.0',
-            '\\lambda = 1.0',
-            '\\alpha = 0.5 (half L1, half L2)'
-          ],
-          steps: [
-            {
-              step: 'Step 1: Compute Effective L1 Threshold tau_1 = lambda * alpha',
-              heading: 'Calculate L1 penalty component threshold',
-              latex: '\\tau_1 = \\lambda \\alpha = 1.0 \\times 0.5 = 0.50'
-            },
-            {
-              step: 'Step 2: Apply Soft-Thresholding to Correlation Projection rho_j',
-              heading: 'Evaluate numerator using L1 soft-thresholding operator',
-              latex: '\\mathcal{S}_{0.50}(3.0) = \\text{sign}(3.0)(|3.0| - 0.50) = +2.50'
-            },
-            {
-              step: 'Step 3: Compute Effective L2 Denominator D_2',
-              heading: 'Add L2 shrinkage term to feature variance',
-              latex: 'D_2 = 1.0 + \\lambda(1 - \\alpha) = 1.0 + 1.0(1 - 0.5) = 1.0 + 0.5 = 1.50'
-            },
-            {
-              step: 'Step 4: Calculate Final Elastic Net Weight w_j^*',
-              heading: 'Divide thresholded numerator by regularized denominator',
-              latex: 'w_j^* = \\frac{2.50}{1.50} = \\frac{5}{3} \\approx 1.67 \\quad (\\text{Lasso gives } 2.50; \\text{ Elastic Net adds L2 shrinkage to } 1.67)'
-            }
-          ]
-        }
-      },
-      experiments: [
-        {
-          title: 'Pure Lasso Morph (alpha = 1.0)',
-          tag: 'Morph Test',
-          setup: 'Slide L1 Ratio $\\alpha$ all the way to 1.0.',
-          whatBreaks: 'The constraint boundary morphs into sharp diamond edges; the optimal solution instantly snaps to the axis vertex ($w_1, 0$), producing hard sparsity.',
-          whyItBreaks: 'When $\\alpha = 1.0$, the $L_2$ term disappears entirely, reducing Elastic Net directly to standard Lasso.'
-        },
-        {
-          title: 'Pure Ridge Morph (alpha = 0.0)',
-          tag: 'Morph Test',
-          setup: 'Slide L1 Ratio $\\alpha$ down to 0.0.',
-          whatBreaks: 'The diamond cusps round out completely into a circular disk; sparsity drops to $0/2$ as both coefficients remain non-zero.',
-          whyItBreaks: 'When $\\alpha = 0.0$, the $L_1$ penalty is eliminated, restoring rotational invariance and eliminating corner singular points.'
-        }
-      ],
-      code: {
-        filename: 'elastic_net.py',
-        snippet: `import numpy as np
-from sklearn.linear_model import ElasticNet
-
-def soft_threshold(z, lam):
-    return np.sign(z) * max(abs(z) - lam, 0.0)
-
-def fit_elastic_net_1d(rho: float, var_x: float, lam: float, alpha: float):
-    # Step 1: L1 soft-thresholding
-    l1_thresh = lam * alpha
-    num = soft_threshold(rho, l1_thresh)
-    # Step 2: L2 shrinkage scaling
-    denom = var_x + lam * (1.0 - alpha)
-    return num / denom
-
-if __name__ == "__main__":
-    rho, var_x = 3.0, 1.0
-    lam = 1.0
-    
-    # Compare Lasso (alpha=1), Ridge (alpha=0), and Elastic Net (alpha=0.5)
-    w_lasso = fit_elastic_net_1d(rho, var_x, lam, alpha=1.0)
-    w_ridge = fit_elastic_net_1d(rho, var_x, lam, alpha=0.0)
-    w_enet  = fit_elastic_net_1d(rho, var_x, lam, alpha=0.5)
-    
-    print(f"Lasso Weight (alpha=1.0):      {w_lasso:.3f}")
-    print(f"Elastic Net Weight (alpha=0.5): {w_enet:.3f}")
-    print(f"Ridge Weight (alpha=0.0):      {w_ridge:.3f}")`
-      },
-      complexity: [
-        {
-          stage: 'Coordinate Descent Sweep',
-          time: '$\\mathcal{O}(N \\cdot D)$',
-          space: '$\\mathcal{O}(N \\cdot D)$',
-          notes: 'Each sweep updates all $D$ coordinates with soft-thresholding and scaling.'
-        },
-        {
-          stage: 'Full Convergence Across Warm Path',
-          time: '$\\mathcal{O}(K \\cdot N \\cdot D)$',
-          space: '$\\mathcal{O}(D)$',
-          notes: 'Pathwise coordinate descent along a decreasing sequence of $\\lambda$ values.'
-        },
-        {
-          stage: 'Inference per Sample',
-          time: '$\\mathcal{O}(D_{\\text{active}})$',
-          space: '$\\mathcal{O}(1)$',
-          notes: 'Evaluated only over non-zero active feature coefficients.'
-        }
-      ],
-      faq: [
-        {
-          q: 'Why is Elastic Net preferred over Lasso when features are collinear?',
-          a: 'When two features have correlation close to 1, Lasso arbitrarily selects one and discards the other. In biological or genomics applications (e.g., thousands of genes regulating one pathway), this drops critical correlated biomarkers. Elastic Net\'s strictly convex $L_2$ term forces correlated features to have equal weights, selecting the entire group together.'
-        },
-        {
-          q: 'What is the "double shrinkage" problem in naive Elastic Net?',
-          a: 'Naive Elastic Net applies shrinkage twice: first via the $L_1$ penalty (soft-thresholding) and again via the $L_2$ penalty (proportional division). This introduces unnecessary bias. Zou and Hastie corrected this by multiplying the naive coefficients by $(1 + \\lambda(1-\\alpha))$, yielding the Rescaled Elastic Net.'
-        },
-        {
-          q: 'Can Elastic Net select more features than the sample size $N$?',
-          a: 'Yes. Pure Lasso can select at most $N$ non-zero features before saturating, which is a major bottleneck when $D \\gg N$ (e.g., $D = 20,000$ genes on $N = 100$ patients). Because of its $L_2$ component, Elastic Net is not bounded by $N$ and can select all relevant features.'
-        }
-      ],
-      related: [
-        {
-          id: 'ridge-regression',
-          name: 'Ridge Regression (L2)',
-          badge: 'L2 Limit (alpha = 0)',
-          reason: 'Inspect the pure shrinkage limit without feature selection.'
-        },
-        {
-          id: 'lasso-regression',
-          name: 'Lasso Regression (L1)',
-          badge: 'L1 Limit (alpha = 1)',
-          reason: 'Inspect the pure sparse selection limit with sharp polytope corners.'
-        },
-        {
-          id: 'linear-regression',
-          name: 'Linear Regression (Studio)',
-          badge: 'Unregularized',
-          reason: 'See unconstrained Ordinary Least Squares before applying regularization.'
         }
       ]
     },
@@ -4182,175 +3823,6 @@ if __name__ == "__main__":
       ]
     },
 
-    'bagging': {
-      id: 'bagging',
-      title: 'Bagging (Bootstrap Aggregating)',
-      category: 'Ensembles',
-      difficulty: 'Intermediate',
-      summary: 'Bootstrap Aggregating (Bagging) reduces the variance of unstable, high-capacity base estimators by training multiple independent models on resampled bootstrap draws of the training set with replacement. The collective predictions are aggregated by uniform voting (classification) or averaging (regression), smoothing jagged decision boundaries without increasing bias.',
-      prerequisites: [
-        'Decision Trees & Splitting',
-        'Bootstrapping with Replacement',
-        'Bias–Variance Decomposition',
-        'Variance Reduction via Averaging ($\\text{Var}(\\bar{X}) = \\sigma^2/M$)'
-      ],
-      math: {
-        intro: 'A single unpruned decision tree has low bias but notoriously high variance: small perturbations in the dataset cause radical changes in tree structure. Bagging exploits the law of large numbers: averaging $M$ independent estimators with variance $\\sigma^2$ and pairwise correlation $\\rho$ yields an ensemble variance of $\\rho \\sigma^2 + \\frac{1-\\rho}{M}\\sigma^2$.',
-        equations: [
-          {
-            name: 'Bootstrap Sample Draw & Out-of-Bag (OOB) Ratio',
-            latex: 'P(i \\in \\mathcal{D}_b) = 1 - \\left(1 - \\frac{1}{N}\\right)^N \\xrightarrow{N \\to \\infty} 1 - \\frac{1}{e} \\approx 63.2\\%, \\quad P(i \\notin \\mathcal{D}_b) \\approx 36.8\\%',
-            description: 'Drawing $N$ items with replacement from $N$ samples leaves roughly $36.8\\%$ unselected as Out-of-Bag (OOB) data, providing a free internal cross-validation set.',
-            canvasConnection: 'Each tree in the ensemble fits a different bootstrapped subset of the data points, giving each model a unique local view.'
-          },
-          {
-            name: 'Ensemble Aggregation & Averaged Class Probabilities',
-            latex: '\\hat{p}_{\\text{Bag}}(y=1|\\mathbf{x}) = \\frac{1}{M} \\sum_{m=1}^{M} p_m(y=1|\\mathbf{x}), \\quad \\hat{y}_{\\text{Bag}}(\\mathbf{x}) = \\mathbb{I}\\left( \\hat{p}_{\\text{Bag}} \\ge 0.5 \\right)',
-            description: 'Averages the probabilistic confidence scores across all $M$ trees, smoothing out sharp step-like cuts into soft, curved decision bands.',
-            canvasConnection: 'As the "Bootstrap Trees" slider increases from 1 to 21, the decision background shifts from rigid blocks to smooth, blended contours.'
-          },
-          {
-            name: 'Variance Reduction Upper Bound',
-            latex: '\\text{Var}\\left( \\frac{1}{M} \\sum_{m=1}^M \\hat{f}_m(\\mathbf{x}) \\right) = \\rho(\\mathbf{x}) \\sigma^2(\\mathbf{x}) + \\frac{1 - \\rho(\\mathbf{x})}{M} \\sigma^2(\\mathbf{x})',
-            description: 'Proves that as $M \\to \\infty$, the independent variance component vanishes, leaving only the covariance floor $\\rho \\sigma^2$.',
-            canvasConnection: 'Live metric "Variance Effect" transitions from "High Variance (Boxy)" at M=1 to "Smoothed (Averaged)" for M >= 5.'
-          }
-        ],
-        handTrace: {
-          title: 'Trace It by Hand (Bootstrap Sampling and Majority Vote on 4 Points)',
-          description: 'Given 4 training points: P1(1, 1)[1], P2(2, 1)[1], P3(1, 2)[0], P4(2, 2)[0], and query point Q(1.5, 1.2), let us draw 3 bootstrap replicates of size 4 and aggregate their predictions.',
-          points: [
-            'P_1 = (1, 1) [Class 1]',
-            'P_2 = (2, 1) [Class 1]',
-            'P_3 = (1, 2) [Class 0]',
-            'P_4 = (2, 2) [Class 0]',
-            'Q = (1.5, 1.2) [Query]'
-          ],
-          steps: [
-            {
-              step: 'Step 1: Draw 3 Bootstrap Datasets with Replacement',
-              heading: 'Randomly resample 4 indices per replicate D_b',
-              latex: '\\mathcal{D}_1 = \\{P_1, P_1, P_2, P_3\\}, \\quad \\mathcal{D}_2 = \\{P_2, P_3, P_4, P_4\\}, \\quad \\mathcal{D}_3 = \\{P_1, P_2, P_2, P_4\\}'
-            },
-            {
-              step: 'Step 2: Fit Decision Stump on Replicate 1 (D_1)',
-              heading: 'D_1 has three Class 1 points and one Class 0 point. Best split at y <= 1.5',
-              latex: '\\text{Tree 1: if } y \\le 1.5 \\to \\text{Class 1}, \\text{ else Class 0}. \\quad Q_y = 1.2 \\le 1.5 \\implies \\hat{y}_1(Q) = 1'
-            },
-            {
-              step: 'Step 3: Fit Decision Stumps on Replicates 2 and 3',
-              heading: 'D_2 has one Class 1 and three Class 0; D_3 has three Class 1 and one Class 0',
-              latex: '\\text{Tree 2: if } y \\le 1.5 \\to \\text{Class 1}, \\text{ else Class 0} \\implies \\hat{y}_2(Q) = 1; \\quad \\text{Tree 3 predicts } \\hat{y}_3(Q) = 1'
-            },
-            {
-              step: 'Step 4: Aggregate Ensemble Prediction via Majority Vote',
-              heading: 'Combine individual votes: sum = 1 + 1 + 1 = 3',
-              latex: '\\hat{y}_{\\text{Bag}}(Q) = \\text{mode}(\\{1, 1, 1\\}) = 1 \\quad (\\text{Confidence: } 3/3 = 100\\%)'
-            }
-          ]
-        }
-      },
-      experiments: [
-        {
-          title: 'Single Unstable Tree (High Variance Break It)',
-          tag: 'Break It',
-          setup: 'Click "Break It" (sets M = 1 tree at depth 4 on noisy data).',
-          whatBreaks: 'The decision boundary develops jagged orthogonal fingers and isolated boxes that greedily memorize individual noise points.',
-          whyItBreaks: 'A single deep tree has no aggregation mechanism to cancel out random point fluctuations. Its variance is maximal ($\sigma^2$), leading to poor test generalization.'
-        },
-        {
-          title: 'Ensemble Boundary Smoothing at High M',
-          tag: 'Smoothing Test',
-          setup: 'Increase Bootstrap Trees M from 1 to 21 while keeping Depth at 3.',
-          whatBreaks: 'The jagged step cuts completely dissolve into a smooth, curvilinear probability gradient wrapping around Two Moons.',
-          whyItBreaks: 'Averaging 21 decorrelated bootstrap boundary cuts cancels out local boundary jitter, driving the sampling variance down toward the covariance floor $\rho \sigma^2$.'
-        }
-      ],
-      code: {
-        filename: 'bagging_ensemble.py',
-        snippet: `import numpy as np
-from sklearn.datasets import make_moons
-from sklearn.ensemble import BaggingClassifier
-from sklearn.tree import DecisionTreeClassifier
-
-def demonstrate_bagging():
-    X, y = make_moons(n_samples=200, noise=0.25, random_state=42)
-    
-    # Single unpruned decision tree (High Variance)
-    single_tree = DecisionTreeClassifier(max_depth=None, random_state=42)
-    single_tree.fit(X, y)
-    
-    # Bagging ensemble of 50 trees (Low Variance)
-    bagged_forest = BaggingClassifier(
-        estimator=DecisionTreeClassifier(max_depth=None),
-        n_estimators=50,
-        oob_score=True,
-        random_state=42
-    )
-    bagged_forest.fit(X, y)
-    
-    print(f"Single Tree Train Accuracy:  {single_tree.score(X, y)*100:.1f}%")
-    print(f"Bagging OOB Validation Score: {bagged_forest.oob_score_*100:.1f}% (Generalizes cleanly)")
-
-if __name__ == "__main__":
-    demonstrate_bagging()`
-      },
-      complexity: [
-        {
-          stage: 'Bootstrap Resampling (M times)',
-          time: '$\\mathcal{O}(M \\cdot N)$',
-          space: '$\\mathcal{O}(M \\cdot N)$',
-          notes: 'Generating $M$ datasets of size $N$ with replacement.'
-        },
-        {
-          stage: 'Ensemble Training (M trees)',
-          time: '$\\mathcal{O}(M \\cdot D \\cdot N \\log N)$',
-          space: '$\\mathcal{O}(M \\cdot \\text{nodes})$',
-          notes: 'Trivially parallelizable across $M$ CPU cores (embarrassingly parallel).'
-        },
-        {
-          stage: 'Inference per Query Sample',
-          time: '$\\mathcal{O}(M \\cdot \\text{depth})$',
-          space: '$\\mathcal{O}(1)$',
-          notes: 'Requires polling all $M$ trees to accumulate class votes.'
-        }
-      ],
-      faq: [
-        {
-          q: 'Why does Bagging work specifically well with Decision Trees?',
-          a: 'Bagging is effective only when applied to "unstable" base learners whose predictions change substantially under minor training data variations. Deep decision trees are high-variance, low-bias estimators, making them the ideal candidate for variance reduction through averaging.'
-        },
-        {
-          q: 'Does Bagging reduce bias as well as variance?',
-          a: 'No. The expectation of an average of identically distributed estimators equals the expectation of a single estimator: $\\mathbb{E}[\\bar{f}] = \\mathbb{E}[f]$. Therefore, Bagging maintains the same bias as its individual base trees while dramatically suppressing variance.'
-        },
-        {
-          q: 'What is the Out-of-Bag (OOB) error estimate?',
-          a: 'Because each bootstrap replicate samples with replacement, roughly $36.8\\%$ of training points are omitted from each tree. Evaluating each sample exclusively on the subset of trees that did not contain it provides an unbiased estimate of generalization error without needing a separate test set.'
-        }
-      ],
-      related: [
-        {
-          id: 'random-forests',
-          name: 'Random Forest (Studio)',
-          badge: 'Studio Engine',
-          reason: 'Add feature subsampling to Bagging to decorrelate individual trees even further.'
-        },
-        {
-          id: 'adaboost',
-          name: 'AdaBoost',
-          badge: 'Boosting Alternative',
-          reason: 'Compare parallel variance reduction (Bagging) with sequential bias reduction (Boosting).'
-        },
-        {
-          id: 'bias-variance',
-          name: 'Bias–Variance Tradeoff',
-          badge: 'Theoretical Deep Dive',
-          reason: 'Inspect the mathematical breakdown of error into bias squared and sampling variance.'
-        }
-      ]
-    },
-
     'adaboost': {
       id: 'adaboost',
       title: 'AdaBoost (Adaptive Boosting)',
@@ -4509,12 +3981,6 @@ if __name__ == "__main__":
           name: 'Gradient Boosting (Studio)',
           badge: 'Studio Engine',
           reason: 'See residual-gradient boosting for general loss functions in the 2D studio.'
-        },
-        {
-          id: 'bagging',
-          name: 'Bagging',
-          badge: 'Parallel Alternative',
-          reason: 'Compare sequential sample re-weighting with parallel bootstrap variance reduction.'
         },
         {
           id: 'decision-trees',
@@ -5226,7 +4692,6 @@ if __name__ == "__main__":
   EDUCATION_DATA['bias_variance'] = EDUCATION_DATA['bias-variance'];
   EDUCATION_DATA['ridge_regression'] = EDUCATION_DATA['ridge-regression'];
   EDUCATION_DATA['lasso_regression'] = EDUCATION_DATA['lasso-regression'];
-  EDUCATION_DATA['elastic_net'] = EDUCATION_DATA['elastic-net'];
 
   // Aliases for Batch 3 algorithms
   EDUCATION_DATA['decision_boundaries'] = EDUCATION_DATA['decision-boundaries'];

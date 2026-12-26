@@ -14,7 +14,7 @@
 
   const ALGO_META = {
     neural_net: {
-      name: 'Neural Network (MLP)',
+      name: 'Multilayer Perceptron',
       type: 'multiclass',
       intuition: 'Combines curved hidden-layer boundaries so the model can separate data that no single straight line can divide.',
       notice: 'On Two Moons or XOR, watch how 2 hidden neurons struggle while 5+ neurons bend the boundary around both classes.'
@@ -23,10 +23,10 @@
       name: 'Logistic Regression',
       type: 'binary',
       intuition: 'Draws one straight line and turns distance from that line into a smooth probability between 0% and 100%.',
-      notice: 'Switch to Two Moons or XOR in Duel Mode against a Neural Network to see where a single straight boundary hits its limit.'
+      notice: 'Choose a row below to follow its score, probability and loss. Select Query ring to explore a point without a known label.'
     },
     svm: {
-      name: 'Linear SVM',
+      name: 'Support Vector Machine (Linear)',
       type: 'binary',
       intuition: 'Finds the straight boundary that leaves the widest empty street (margin) between two classes.',
       notice: 'Outlined points are support vectors; lowering C allows a wider margin with some misclassifications.'
@@ -520,7 +520,7 @@
         if (algo === 'logistic_reg') {
           const { w1, w2, b } = modelBag.logistic;
           const z = w1 * pt.x + w2 * pt.y + b;
-          const p = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+          const p = ML.sigmoid(z);
           rgb = p >= 0.5 ? CLASS_BG[1] : CLASS_BG[0];
           alpha = 0.08 + Math.abs(p - 0.5) * 0.26;
         } else if (algo === 'knn') {
@@ -1256,6 +1256,13 @@
   function renderInternals() {
     const a = state.algo;
     const card = els.internalsCard;
+    if (a === 'logistic_reg') {
+      card.classList.remove('hidden');
+      els.internalsTitle.textContent='From a point to its prediction';
+      els.internalsTabs.innerHTML='';
+      window.LogisticFigures.render(els.internalsStage,state.points,state.models.logistic,state.probePoint);
+      return;
+    }
     if (a === 'knn' || a === 'naive_bayes') {
       card.classList.remove('hidden');
       els.internalsTabs.innerHTML='';
@@ -1329,7 +1336,7 @@
 
   // UI Renderers
   function populateAlgoSelectors() {
-    const options = Object.entries(ALGO_META).map(([id, m]) => `<option value="${id}">${m.name}</option>`).join('');
+    const options = window.MLCatalog.ALGORITHMS.filter(a=>a.studioId).map(({studioId:id}) => `<option value="${id}">${ALGO_META[id].name}</option>`).join('');
     els.algoSelect.innerHTML = options;
     els.duelAlgoSelect.innerHTML = options;
     els.algoSelect.value = state.algo;
@@ -1450,7 +1457,7 @@
     $('clearPtsBtn').addEventListener('click', () => {
       stopAnimation();
       state.points = [];
-      state.probePoint = null;
+      state.probePoint = isClassificationAlgo(state.algo) ? {x:0,y:0} : null;
       state.lastActionNote = '';
       resetAllModels();
       recomputeAndRender();
@@ -1840,7 +1847,7 @@
       const m = state.models.logistic;
       cards.push({ label: 'Epoch', value: m.epoch });
       cards.push({ label: 'Training accuracy', value: `${(m.acc * 100).toFixed(1)}%` });
-      cards.push({ label: 'Log Loss', value: m.loss.toFixed(3) });
+      cards.push({ label: 'Mean log loss', value: state.points.length ? m.loss.toFixed(3) : '—' });
     } else if (a === 'neural_net' && state.models.nn) {
       const n = state.models.nn;
       cards.push({ label: 'Epoch', value: n.epoch });
@@ -1965,7 +1972,7 @@
 
       if (state.draggingProbe) {
         state.probePoint = pt;
-        if (['knn','naive_bayes'].includes(state.algo)) renderInternals();
+        if (['knn','naive_bayes','logistic_reg'].includes(state.algo)) renderInternals();
         drawAllCanvases();
         renderProbeBanner();
       } else {

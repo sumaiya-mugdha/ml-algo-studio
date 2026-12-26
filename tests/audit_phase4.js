@@ -75,13 +75,13 @@ const expectedAlgos = [
   'decision_tree', 'random_forest', 'gradient_boosting',
   'neural_net', 'kmeans', 'pca',
   // Foundations (Batch 1)
-  'what-is-a-model', 'loss-functions', 'gradient-descent', 'optimizers', 'overfitting-underfitting',
+  'what-is-a-model', 'loss-functions', 'gradient-descent', 'overfitting-underfitting',
   // Regression & Regularization (Batch 2)
-  'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression', 'elastic-net',
+  'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression',
   // Classification (Batch 3)
   'decision-boundaries', 'kernel-trick',
   // Ensembles (Batch 4)
-  'bagging', 'adaboost',
+  'adaboost',
   // Unsupervised & Manifolds (Batch 5)
   'dbscan', 't-sne'
 ];

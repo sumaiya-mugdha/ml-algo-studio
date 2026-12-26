@@ -1,24 +1,23 @@
 /* ============================================================================
-   ML Algo Studio — Unified Catalog (31 Live Interactive Algorithms) & A-Z Glossary
+   ML Algo Studio — Unified Catalog (28 Live Interactive Algorithms) & A-Z Glossary
    ============================================================================ */
 
 (function () {
   const ALGORITHMS = [
-    // ---- FOUNDATIONS ----
     {
       id: 'what-is-a-model',
       studioId: null,
       live: true,
       mode: 'lab',
-      title: 'What Is a Model?',
+      title: 'Equation of a Line',
       category: 'Foundations',
       difficulty: 'Beginner',
-      description: 'Fit a function to data by adjusting slope and intercept.',
-      hook: 'A model is a mathematical function shaped by observed data.',
+      description: 'Change the slope and intercept of y = wx + b and watch the line move.',
+      hook: 'The slope w sets the tilt. The intercept b sets the height at x = 0.',
       colorToken: 'var(--cat-foundations)',
       prerequisites: [],
-      next: ['loss-functions', 'linear-regression'],
-      teaches: ['machine learning model', 'prediction', 'function fitting'],
+      next: ['loss-functions'],
+      teaches: ['equation of a line', 'slope', 'intercept', 'prediction', 'machine learning model'],
       svgType: 'linear_reg'
     },
     {
@@ -33,7 +32,7 @@
       hook: 'A loss function turns prediction errors into one number to minimize.',
       colorToken: 'var(--cat-foundations)',
       prerequisites: ['what-is-a-model'],
-      next: ['gradient-descent', 'linear-regression'],
+      next: ['gradient-descent'],
       teaches: ['loss function', 'mean squared error', 'mean absolute error', 'outlier sensitivity'],
       svgType: 'linear_reg'
     },
@@ -49,24 +48,8 @@
       hook: 'Minimize a loss surface by repeatedly stepping opposite the gradient.',
       colorToken: 'var(--cat-foundations)',
       prerequisites: ['loss-functions'],
-      next: ['optimizers', 'logistic-regression'],
+      next: ['overfitting-underfitting'],
       teaches: ['gradient descent', 'learning rate', 'optimization', 'convergence', 'divergence'],
-      svgType: 'gradient_boosting'
-    },
-    {
-      id: 'optimizers',
-      studioId: null,
-      live: true,
-      mode: 'lab',
-      title: 'Optimizers (GD · Momentum · RMSProp · Adam)',
-      category: 'Foundations',
-      difficulty: 'Intermediate',
-      description: 'Race SGD, Momentum, RMSProp, and Adam on ravines and saddles.',
-      hook: 'Compare how momentum and adaptive step sizes handle hard loss surfaces.',
-      colorToken: 'var(--cat-foundations)',
-      prerequisites: ['gradient-descent'],
-      next: ['backpropagation'],
-      teaches: ['stochastic gradient descent', 'momentum', 'adam optimizer', 'adaptive learning rate', 'velocity'],
       svgType: 'gradient_boosting'
     },
     {
@@ -81,25 +64,23 @@
       hook: 'Balance simplicity against memorization to minimize validation error.',
       colorToken: 'var(--cat-foundations)',
       prerequisites: ['what-is-a-model'],
-      next: ['bias-variance', 'decision-trees'],
+      next: ['linear-regression'],
       teaches: ['overfitting', 'underfitting', 'generalization', 'model complexity', 'train-test gap'],
       svgType: 'gradient_boosting'
     },
-
-    // ---- REGRESSION ----
     {
       id: 'linear-regression',
       studioId: 'linear_reg',
       live: true,
       mode: 'studio',
       title: 'Linear Regression',
-      category: 'Regression',
+      category: 'Regression & Regularization',
       difficulty: 'Beginner',
       description: 'Fit a line or polynomial via ordinary least squares and inspect residuals.',
       hook: 'Choose slope and intercept to minimize squared vertical residuals.',
       colorToken: 'var(--cat-regression)',
       prerequisites: ['loss-functions'],
-      next: ['polynomial-regression', 'ridge-regression', 'logistic-regression'],
+      next: ['polynomial-regression'],
       teaches: ['linear regression', 'ordinary least squares', 'residuals', 'slope', 'intercept', 'leverage points'],
       svgType: 'linear_reg'
     },
@@ -109,30 +90,14 @@
       live: true,
       mode: 'lab',
       title: 'Polynomial Regression',
-      category: 'Regression',
+      category: 'Regression & Regularization',
       difficulty: 'Beginner',
       description: 'Fit curves with polynomial powers and inspect extrapolation risk.',
       hook: 'Expand inputs into powers of x to bend a linear model around curves.',
       colorToken: 'var(--cat-regression)',
       prerequisites: ['linear-regression'],
-      next: ['bias-variance', 'ridge-regression'],
+      next: ['ridge-regression'],
       teaches: ['polynomial regression', 'feature engineering', 'extrapolation'],
-      svgType: 'gradient_boosting'
-    },
-    {
-      id: 'bias-variance',
-      studioId: null,
-      live: true,
-      mode: 'lab',
-      title: 'Bias–Variance Tradeoff',
-      category: 'Regression',
-      difficulty: 'Intermediate',
-      description: 'Overlay bootstrapped fits to decompose error into bias² and variance.',
-      hook: 'Watch how model complexity trades systematic bias for sampling variance.',
-      colorToken: 'var(--cat-regression)',
-      prerequisites: ['overfitting-underfitting', 'polynomial-regression'],
-      next: ['ridge-regression', 'bagging'],
-      teaches: ['bias-variance tradeoff', 'variance', 'resampling'],
       svgType: 'gradient_boosting'
     },
     {
@@ -141,13 +106,13 @@
       live: true,
       mode: 'lab',
       title: 'Ridge Regression (L2)',
-      category: 'Regression',
+      category: 'Regression & Regularization',
       difficulty: 'Intermediate',
       description: 'Shrink weights inside a circular L2 penalty ball.',
       hook: 'Penalize squared weight size to keep coefficients stable on noisy data.',
       colorToken: 'var(--cat-regression)',
-      prerequisites: ['linear-regression', 'bias-variance'],
-      next: ['lasso-regression', 'elastic-net'],
+      prerequisites: ['linear-regression'],
+      next: ['lasso-regression'],
       teaches: ['ridge regression', 'L2 regularization', 'coefficient shrinkage', 'regularization strength'],
       svgType: 'naive_bayes'
     },
@@ -157,34 +122,32 @@
       live: true,
       mode: 'lab',
       title: 'Lasso Regression (L1)',
-      category: 'Regression',
+      category: 'Regression & Regularization',
       difficulty: 'Intermediate',
       description: 'Pin weak weights exactly to zero on the L1 diamond corners.',
       hook: 'An L1 diamond constraint drives uninformative coefficients straight to zero.',
       colorToken: 'var(--cat-regression)',
       prerequisites: ['ridge-regression'],
-      next: ['elastic-net'],
+      next: ['bias-variance'],
       teaches: ['lasso regression', 'L1 regularization', 'sparsity', 'feature selection'],
       svgType: 'svm'
     },
     {
-      id: 'elastic-net',
+      id: 'bias-variance',
       studioId: null,
       live: true,
       mode: 'lab',
-      title: 'Elastic Net',
-      category: 'Regression',
-      difficulty: 'Advanced',
-      description: 'Blend L1 sparsity and L2 shrinkage into one constraint shape.',
-      hook: 'Combine Ridge stability and Lasso sparsity with one mixing slider.',
+      title: 'Bias–Variance Tradeoff',
+      category: 'Regression & Regularization',
+      difficulty: 'Intermediate',
+      description: 'Overlay bootstrapped fits to decompose error into bias² and variance.',
+      hook: 'Watch how model complexity trades systematic bias for sampling variance.',
       colorToken: 'var(--cat-regression)',
-      prerequisites: ['ridge-regression', 'lasso-regression'],
+      prerequisites: ['overfitting-underfitting', 'polynomial-regression'],
       next: ['logistic-regression'],
-      teaches: ['elastic net', 'L1 L2 mixing', 'regularization', 'correlated features'],
-      svgType: 'naive_bayes'
+      teaches: ['bias-variance tradeoff', 'variance', 'resampling'],
+      svgType: 'gradient_boosting'
     },
-
-    // ---- CLASSIFICATION ----
     {
       id: 'logistic-regression',
       studioId: 'logistic_reg',
@@ -194,28 +157,12 @@
       category: 'Classification',
       difficulty: 'Beginner',
       description: 'Predict class probabilities with a sigmoid curve and log loss.',
-      hook: 'Turn linear scores into calibrated class probabilities between 0 and 1.',
+      hook: 'Follow one point from its score z through the sigmoid curve to its log loss.',
       colorToken: 'var(--cat-classification)',
       prerequisites: ['linear-regression'],
-      next: ['decision-boundaries', 'support-vector-machines', 'k-nearest-neighbors'],
-      teaches: ['logistic regression', 'sigmoid', 'decision boundary', 'log loss', 'linear separability'],
+      next: ['k-nearest-neighbors'],
+      teaches: ['logistic regression', 'z value', 'linear score', 'sigmoid', 'decision boundary', 'log loss', 'linear separability'],
       svgType: 'logistic_reg'
-    },
-    {
-      id: 'support-vector-machines',
-      studioId: 'svm',
-      live: true,
-      mode: 'studio',
-      title: 'Support Vector Machine',
-      category: 'Classification',
-      difficulty: 'Intermediate',
-      description: 'Maximize the margin between classes with Linear or RBF kernels.',
-      hook: 'Anchor the decision boundary to the closest support vectors on each side.',
-      colorToken: 'var(--cat-classification)',
-      prerequisites: ['logistic-regression'],
-      next: ['kernel-trick', 'decision-boundaries'],
-      teaches: ['support vector machine', 'margin', 'support vectors', 'hinge loss', 'regularization C'],
-      svgType: 'svm'
     },
     {
       id: 'k-nearest-neighbors',
@@ -229,7 +176,7 @@
       hook: 'No training loop: store the points and vote by distance at query time.',
       colorToken: 'var(--cat-classification)',
       prerequisites: ['what-is-a-model'],
-      next: ['decision-boundaries', 'decision-trees'],
+      next: ['naive-bayes'],
       teaches: ['k-nearest neighbors', 'classification', 'distance metric'],
       svgType: 'knn'
     },
@@ -245,7 +192,7 @@
       hook: 'Estimate per-class mean and variance, then compare posterior probabilities.',
       colorToken: 'var(--cat-classification)',
       prerequisites: ['k-nearest-neighbors'],
-      next: ['logistic-regression', 'decision-trees'],
+      next: ['decision-trees'],
       teaches: ['naive bayes', 'bayes theorem', 'conditional independence', 'posterior probability'],
       svgType: 'naive_bayes'
     },
@@ -261,7 +208,7 @@
       hook: 'Ask sequential threshold questions that maximize purity at each split.',
       colorToken: 'var(--cat-classification)',
       prerequisites: ['k-nearest-neighbors'],
-      next: ['bagging', 'random-forests', 'adaboost'],
+      next: ['decision-boundaries'],
       teaches: ['decision tree', 'information gain', 'gini impurity', 'splitting', 'tree depth'],
       svgType: 'decision_tree'
     },
@@ -277,9 +224,25 @@
       hook: 'One dataset, four classifiers: compare straight cuts, islands, boxes, and margins.',
       colorToken: 'var(--cat-classification)',
       prerequisites: ['logistic-regression', 'k-nearest-neighbors'],
-      next: ['support-vector-machines', 'decision-trees'],
+      next: ['support-vector-machines'],
       teaches: ['model comparison', 'non-linear classifiers'],
       svgType: 'decision_tree'
+    },
+    {
+      id: 'support-vector-machines',
+      studioId: 'svm',
+      live: true,
+      mode: 'studio',
+      title: 'Support Vector Machine',
+      category: 'Classification',
+      difficulty: 'Intermediate',
+      description: 'Maximize the margin between classes with Linear or RBF kernels.',
+      hook: 'Anchor the decision boundary to the closest support vectors on each side.',
+      colorToken: 'var(--cat-classification)',
+      prerequisites: ['logistic-regression'],
+      next: ['kernel-trick'],
+      teaches: ['support vector machine', 'margin', 'support vectors', 'hinge loss', 'regularization C'],
+      svgType: 'svm'
     },
     {
       id: 'kernel-trick',
@@ -293,27 +256,9 @@
       hook: 'Map non-linear 2D patterns into higher dimensions where a plane separates them.',
       colorToken: 'var(--cat-classification)',
       prerequisites: ['support-vector-machines'],
-      next: ['neural-network'],
+      next: ['random-forests'],
       teaches: ['kernel trick', 'RBF kernel', 'polynomial kernel', 'feature space', 'gamma'],
       svgType: 'svm'
-    },
-
-    // ---- ENSEMBLES ----
-    {
-      id: 'bagging',
-      studioId: null,
-      live: true,
-      mode: 'lab',
-      title: 'Bagging',
-      category: 'Ensembles',
-      difficulty: 'Intermediate',
-      description: 'Average bootstrapped trees to smooth out noisy boundaries.',
-      hook: 'Train many unstable learners on resampled data to cut variance.',
-      colorToken: 'var(--cat-ensembles)',
-      prerequisites: ['decision-trees', 'bias-variance'],
-      next: ['random-forests'],
-      teaches: ['bagging', 'bootstrap aggregating', 'ensemble', 'variance reduction'],
-      svgType: 'random_forest'
     },
     {
       id: 'random-forests',
@@ -326,8 +271,8 @@
       description: 'Bag decorrelated trees and inspect individual tree votes.',
       hook: 'Random feature subsets make each tree vote independently.',
       colorToken: 'var(--cat-ensembles)',
-      prerequisites: ['bagging'],
-      next: ['adaboost', 'gradient-boosting'],
+      prerequisites: ['decision-trees', 'bias-variance'],
+      next: ['adaboost'],
       teaches: ['random forest', 'feature bagging', 'decorrelation', 'out-of-bag error'],
       svgType: 'random_forest'
     },
@@ -359,12 +304,10 @@
       hook: 'Add trees sequentially to cancel out remaining prediction residuals.',
       colorToken: 'var(--cat-ensembles)',
       prerequisites: ['adaboost', 'random-forests'],
-      next: ['neural-network'],
+      next: ['k-means'],
       teaches: ['gradient boosting', 'residual fitting', 'GBDT'],
       svgType: 'gradient_boosting'
     },
-
-    // ---- UNSUPERVISED ----
     {
       id: 'k-means',
       studioId: 'kmeans',
@@ -377,7 +320,7 @@
       hook: 'Partition unlabeled points into K groups by minimizing within-cluster variance.',
       colorToken: 'var(--cat-unsupervised)',
       prerequisites: ['what-is-a-model'],
-      next: ['dbscan', 'pca'],
+      next: ['dbscan'],
       teaches: ['k-means', 'clustering', 'unsupervised learning', 'local minima', 'initialization'],
       svgType: 'kmeans'
     },
@@ -393,7 +336,7 @@
       hook: 'Grow clusters through dense epsilon neighborhoods and reject outliers.',
       colorToken: 'var(--cat-unsupervised)',
       prerequisites: ['k-means'],
-      next: ['pca', 't-sne'],
+      next: ['pca'],
       teaches: ['dbscan', 'density-based clustering', 'epsilon', 'noise points', 'core points'],
       svgType: 'kmeans'
     },
@@ -409,7 +352,7 @@
       hook: 'Rotate onto the eigenvectors that preserve the most variance.',
       colorToken: 'var(--cat-unsupervised)',
       prerequisites: ['linear-regression'],
-      next: ['t-sne', 'k-means'],
+      next: ['t-sne'],
       teaches: ['principal component analysis', 'variance', 'eigenvectors', 'dimensionality reduction', 'projection'],
       svgType: 'pca'
     },
@@ -425,27 +368,9 @@
       hook: 'Illustration of neighborhood preservation. These positions are animated examples, not a computed t-SNE embedding.',
       colorToken: 'var(--cat-unsupervised)',
       prerequisites: ['pca'],
-      next: ['attention'],
+      next: ['activation-functions'],
       teaches: ['t-sne', 'perplexity', 'nonlinear embedding', 'neighborhood preservation'],
       svgType: 'kmeans'
-    },
-
-    // ---- NEURAL NETWORKS & DEEP LEARNING ----
-    {
-      id: 'perceptron',
-      studioId: null,
-      live: true,
-      mode: 'lab',
-      title: 'The Perceptron',
-      category: 'Neural Networks',
-      difficulty: 'Beginner',
-      description: 'Tune weights and bias on AND, OR, and XOR truth tables.',
-      hook: 'The original artificial neuron: a single linear threshold unit.',
-      colorToken: 'var(--cat-neural)',
-      prerequisites: ['logistic-regression'],
-      next: ['activation-functions', 'neural-network'],
-      teaches: ['perceptron', 'linear threshold', 'perceptron learning rule'],
-      svgType: 'neural_net'
     },
     {
       id: 'activation-functions',
@@ -453,15 +378,31 @@
       live: true,
       mode: 'lab',
       title: 'Activation Functions',
-      category: 'Neural Networks',
+      category: 'Deep Learning',
       difficulty: 'Beginner',
       description: 'Inspect Sigmoid, Tanh, ReLU, Leaky ReLU, and GELU with live derivatives.',
       hook: 'Non-linear activations let stacked layers bend space instead of collapsing into a line.',
-      colorToken: 'var(--cat-neural)',
-      prerequisites: ['perceptron'],
-      next: ['backpropagation', 'neural-network'],
+      colorToken: 'var(--cat-deep)',
+      prerequisites: [],
+      next: ['perceptron'],
       teaches: ['relu', 'tanh', 'vanishing gradient', 'nonlinearity'],
       svgType: 'logistic_reg'
+    },
+    {
+      id: 'perceptron',
+      studioId: null,
+      live: true,
+      mode: 'lab',
+      title: 'The Perceptron',
+      category: 'Deep Learning',
+      difficulty: 'Beginner',
+      description: 'Tune weights and bias on AND, OR, and XOR truth tables.',
+      hook: 'The original artificial neuron: a single linear threshold unit.',
+      colorToken: 'var(--cat-deep)',
+      prerequisites: ['activation-functions'],
+      next: ['backpropagation'],
+      teaches: ['perceptron', 'linear threshold', 'perceptron learning rule'],
+      svgType: 'neural_net'
     },
     {
       id: 'backpropagation',
@@ -469,11 +410,11 @@
       live: true,
       mode: 'lab',
       title: 'Backpropagation',
-      category: 'Neural Networks',
+      category: 'Deep Learning',
       difficulty: 'Intermediate',
       description: 'Watch forward activations and backward chain-rule gradients across layers.',
       hook: 'Propagate error gradients backward through layers to see how weights update.',
-      colorToken: 'var(--cat-neural)',
+      colorToken: 'var(--cat-deep)',
       prerequisites: ['activation-functions', 'gradient-descent'],
       next: ['neural-network'],
       teaches: ['backpropagation', 'chain rule', 'gradient', 'weight update'],
@@ -485,11 +426,11 @@
       live: true,
       mode: 'studio',
       title: 'Multilayer Perceptron',
-      category: 'Neural Networks',
+      category: 'Deep Learning',
       difficulty: 'Intermediate',
       description: 'Stack hidden neurons to learn curved decision boundaries and inspect weights.',
       hook: 'Combine hidden units to solve non-linear datasets like XOR, moons, and circles.',
-      colorToken: 'var(--cat-neural)',
+      colorToken: 'var(--cat-deep)',
       prerequisites: ['backpropagation'],
       next: ['attention'],
       teaches: ['multilayer perceptron', 'hidden layers', 'feedforward network', 'nonlinear boundary'],
@@ -513,54 +454,51 @@
     }
   ];
 
-  const CATEGORIES = [
-    'All',
-    'Foundations',
-    'Regression',
-    'Classification',
-    'Ensembles',
-    'Unsupervised',
-    'Neural Networks',
-    'Deep Learning'
-  ];
-
   const LEARNING_PATH = [
     {
       num: 1,
       name: 'Foundations',
-      desc: 'How models fit data, quantify errors, and descend loss surfaces.',
+      desc: 'Set the slope of a line, measure its errors and see how a model learns.',
       colorToken: 'var(--cat-foundations)',
-      items: ['what-is-a-model', 'loss-functions', 'gradient-descent', 'optimizers', 'overfitting-underfitting']
+      items: ['what-is-a-model', 'loss-functions', 'gradient-descent', 'overfitting-underfitting']
     },
     {
       num: 2,
       name: 'Regression & Regularization',
-      desc: 'Predict continuous values and tame variance with L1 and L2 penalties.',
+      desc: 'Fit lines and curves, shrink coefficients and balance bias against variance.',
       colorToken: 'var(--cat-regression)',
-      items: ['linear-regression', 'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression', 'elastic-net']
+      items: ['linear-regression', 'polynomial-regression', 'ridge-regression', 'lasso-regression', 'bias-variance']
     },
     {
       num: 3,
       name: 'Classification',
-      desc: 'Separate classes with probabilities, neighbors, trees, margins, and kernels.',
+      desc: 'Predict classes using probabilities, neighbors, rules and margins.',
       colorToken: 'var(--cat-classification)',
       items: ['logistic-regression', 'k-nearest-neighbors', 'naive-bayes', 'decision-trees', 'decision-boundaries', 'support-vector-machines', 'kernel-trick']
     },
     {
       num: 4,
       name: 'Ensembles',
-      desc: 'Combine many trees through bagging, random subsets, and boosting.',
+      desc: 'Combine trees by voting or by correcting earlier mistakes.',
       colorToken: 'var(--cat-ensembles)',
-      items: ['bagging', 'random-forests', 'adaboost', 'gradient-boosting']
+      items: ['random-forests', 'adaboost', 'gradient-boosting']
     },
     {
       num: 5,
-      name: 'Unsupervised & Deep Learning',
-      desc: 'Discover structure without labels, then stack neurons and attention.',
-      colorToken: 'var(--cat-neural)',
-      items: ['k-means', 'dbscan', 'pca', 't-sne', 'perceptron', 'activation-functions', 'backpropagation', 'neural-network', 'attention']
+      name: 'Unsupervised',
+      desc: 'Group unlabeled points and explore lower-dimensional views.',
+      colorToken: 'var(--cat-unsupervised)',
+      items: ['k-means', 'dbscan', 'pca', 't-sne']
+    },
+    {
+      num: 6,
+      name: 'Deep Learning',
+      desc: 'Explore activations, neurons, backpropagation and attention.',
+      colorToken: 'var(--cat-deep)',
+      items: ['activation-functions', 'perceptron', 'backpropagation', 'neural-network', 'attention']
     }
   ];
+  const CATEGORIES = ['All', ...LEARNING_PATH.map(stage => stage.name)];
 
   // Ordered A-Z Glossary matching user's exact specification
   const GLOSSARY = [
@@ -569,7 +507,6 @@
     { term: 'AdaBoost', definition: 'Chain weak learners, each fixing the last one’s mistakes.', covers: ['adaboost', 'boosting', 'weak learners', 'sample weighting', 'sequential ensemble'], targetId: 'adaboost' },
     { term: 'Attention & Transformers', definition: 'Attention lets each token in a sequence build its representation as a weighted blend of the other tokens, where the weights come from the similarity of learned query and key vectors. It is the core mechanism of the transformer, the architecture behind modern large language models.', covers: ['attention', 'self-attention', 'transformer', 'scaled dot-product attention', 'query key value', 'large language models'], targetId: 'attention' },
     { term: 'Backpropagation', definition: 'Propagate error gradients backward to update every weight.', covers: ['backpropagation', 'chain rule', 'gradient', 'weight update'], targetId: 'backpropagation' },
-    { term: 'Bagging', definition: 'Average many models trained on bootstrap samples.', covers: ['bagging', 'bootstrap aggregating', 'ensemble', 'variance reduction'], targetId: 'bagging' },
     { term: 'Bias–Variance Tradeoff', definition: 'Balance underfitting against overfitting.', covers: ['bias-variance tradeoff'], targetId: 'bias-variance' },
     { term: 'Confusion Matrix', definition: 'Break predictions into true/false positives and negatives.', covers: ['confusion matrix', 'true positive', 'false positive', 'class imbalance', 'accuracy'], targetId: 'logistic-regression' },
     { term: 'Convolution', definition: 'Convolution slides a small grid of weights (a kernel) across an input, computing a weighted sum at every position. The same kernel is reused everywhere, so it detects one local pattern — an edge, a blob, a texture — wherever it appears in the image.', covers: ['convolution', 'kernel', 'filter', 'feature map', 'weight sharing', 'stride', 'padding'], targetId: 'neural-network' },
@@ -578,7 +515,6 @@
     { term: 'DBSCAN', definition: 'Cluster by density; label sparse points as noise.', covers: ['dbscan', 'density-based clustering', 'epsilon', 'noise points', 'core points'], targetId: 'dbscan' },
     { term: 'Decision Boundaries', definition: 'A decision boundary is the surface a classifier draws to separate classes. Different models draw very different boundaries on the same data: logistic regression a straight line, kNN jagged islands, a tree axis-aligned boxes, an SVM a max-margin street.', covers: ['model comparison', 'non-linear classifiers'], targetId: 'decision-boundaries' },
     { term: 'Decision Tree', definition: 'Split the data with a sequence of yes/no questions.', covers: ['decision tree', 'information gain', 'gini impurity', 'splitting', 'tree depth'], targetId: 'decision-trees' },
-    { term: 'Elastic Net', definition: 'Blend L1 and L2 penalties to get the best of both.', covers: ['elastic net', 'L1 L2 mixing', 'regularization', 'correlated features'], targetId: 'elastic-net' },
     { term: 'Encoding Categorical Features', definition: 'Turn categories into numbers models can use.', covers: ['categorical encoding', 'one-hot encoding', 'label encoding'], targetId: 'decision-trees' },
     { term: 'Feature Scaling', definition: 'Put features on the same scale so no one dominates.', covers: ['feature scaling', 'standardization', 'normalization', 'z-score'], targetId: 'k-nearest-neighbors' },
     { term: 'Forward Propagation', definition: 'Push inputs through the layers to compute a prediction.', covers: ['forward propagation', 'layer computation', 'matrix multiplication', 'activations'], targetId: 'backpropagation' },
@@ -590,11 +526,10 @@
     { term: 'K-Nearest Neighbors', definition: 'K-nearest neighbors is a supervised learning algorithm that classifies a point by a majority vote of its k closest labeled examples under a distance metric. It does no training — it simply stores the data and measures distance at prediction time.', covers: ['k-nearest neighbors', 'classification', 'distance metric'], targetId: 'k-nearest-neighbors' },
     { term: 'Lasso Regression (L1)', definition: 'Drive some coefficients exactly to zero for feature selection.', covers: ['lasso regression', 'L1 regularization', 'sparsity', 'feature selection'], targetId: 'lasso-regression' },
     { term: 'Linear Regression', definition: 'Linear regression is a supervised learning algorithm that fits the best straight line through data to predict a continuous value, choosing the slope and intercept that minimize the squared error (ordinary least squares).', covers: ['linear regression', 'ordinary least squares', 'residuals', 'slope', 'intercept', 'leverage points'], targetId: 'linear-regression' },
-    { term: 'Logistic Regression', definition: 'Predict class probabilities with an S-shaped curve.', covers: ['logistic regression', 'sigmoid', 'decision boundary', 'log loss', 'linear separability'], targetId: 'logistic-regression' },
+    { term: 'Logistic Regression', definition: 'Predict class probabilities with an S-shaped curve.', covers: ['logistic regression', 'z value', 'linear score', 'sigmoid', 'decision boundary', 'log loss', 'linear separability'], targetId: 'logistic-regression' },
     { term: 'Loss Functions', definition: 'A loss function quantifies the disagreement between a model’s predictions and the true values as a single number. Training minimizes this number; the choice of loss (such as MSE or MAE) determines how errors are penalized.', covers: ['loss function', 'mean squared error', 'mean absolute error', 'outlier sensitivity'], targetId: 'loss-functions' },
     { term: 'Multilayer Perceptron', definition: 'Stack neurons into layers to learn nonlinear boundaries.', covers: ['multilayer perceptron', 'hidden layers', 'feedforward network', 'nonlinear boundary'], targetId: 'neural-network' },
     { term: 'Naive Bayes', definition: 'Classify using Bayes’ rule and a strong independence assumption.', covers: ['naive bayes', 'bayes theorem', 'conditional independence', 'posterior probability'], targetId: 'naive-bayes' },
-    { term: 'Optimizers (GD · Momentum · RMSProp · Adam)', definition: 'Optimizers are the update rules that drive gradient descent. Stochastic gradient descent steps on noisy mini-batch gradients; momentum accumulates velocity to power through ravines; Adam adapts a per-parameter step size. They differ most on hard surfaces like ravines and saddles.', covers: ['stochastic gradient descent', 'momentum', 'adam optimizer', 'adaptive learning rate', 'velocity'], targetId: 'optimizers' },
     { term: 'Overfitting & Underfitting', definition: 'Underfitting is when a model is too simple to capture the pattern (high error everywhere); overfitting is when it is so flexible it memorizes noise (low train error, high test error). The sweet spot minimizes test error.', covers: ['overfitting', 'underfitting', 'generalization', 'model complexity', 'train-test gap'], targetId: 'overfitting-underfitting' },
     { term: 'Polynomial Regression', definition: 'Fit curves by adding polynomial features.', covers: ['polynomial regression', 'feature engineering'], targetId: 'polynomial-regression' },
     { term: 'Precision, Recall & F1', definition: 'Trade off catching positives against being right about them.', covers: ['precision', 'recall', 'f1 score', 'threshold', 'precision-recall tradeoff'], targetId: 'logistic-regression' },
@@ -610,11 +545,12 @@
     { term: 'The Perceptron', definition: 'The original learning neuron: a linear threshold unit.', covers: ['perceptron', 'linear threshold', 'perceptron learning rule'], targetId: 'perceptron' },
     { term: 'Train/Test Split', definition: 'Hold out data to measure real generalization.', covers: ['train test split', 'holdout set', 'data leakage'], targetId: 'overfitting-underfitting' },
     { term: 'UMAP', definition: 'Fast manifold embedding preserving local and some global structure.', covers: ['umap', 'manifold learning', 'n_neighbors', 'min_dist', 'graph embedding'], targetId: 't-sne' },
-    { term: 'What Is a Model?', definition: 'A machine learning model is a mathematical function with adjustable parameters that maps inputs to predictions. Training a model means choosing the parameters that best fit observed data.', covers: ['machine learning model', 'prediction', 'function fitting'], targetId: 'what-is-a-model' },
+    { term: 'Equation of a Line', definition: 'In y = wx + b, increasing x by one changes y by w. At x = 0, the line crosses the vertical axis at b.', covers: ['equation of a line', 'slope', 'intercept', 'prediction', 'machine learning model'], targetId: 'what-is-a-model' },
     { term: 'Word Embeddings', definition: 'A word embedding maps each word to a dense vector of numbers so that words used in similar contexts sit close together, and directions in the space capture relationships — famously, king − man + woman lands near queen.', covers: ['word embeddings', 'word2vec', 'glove', 'vector arithmetic', 'cosine similarity', 'analogy', 'semantic space'], targetId: 'attention' }
   ];
 
   function getById(id) {
+    if (id === 'equation-of-a-line') id = 'what-is-a-model';
     return ALGORITHMS.find((a) => a.id === id) || null;
   }
 

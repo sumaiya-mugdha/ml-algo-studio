@@ -7,7 +7,7 @@
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /* ---- 1. Learning Path (All 31 Live) ---- */
+  /* ---- 1. Learning Path (All 28 Live) ---- */
   function renderLearningPath() {
     const root = document.getElementById('pathRoot');
     if (!root || !window.MLCatalog) return;
@@ -53,7 +53,7 @@
         </div>
         <div class="page-header-block">
           <h1 class="page-title">Learning path</h1>
-          <p class="page-sub">Five sequential stages from basic function fitting to neural networks and attention.</p>
+          <p class="page-sub">Six stages from the equation of a line to attention and transformers.</p>
         </div>
         <div class="path-timeline">${stagesHtml}</div>
       </div>
