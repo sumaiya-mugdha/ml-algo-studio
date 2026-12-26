@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import subprocess
 import unittest
@@ -52,7 +54,8 @@ class LessonTests(unittest.TestCase):
             for key in ["snippet","numpy"]:
                 if key in self.cases[name]["code"]:
                     env = {}
-                    exec(self.cases[name]["code"][key],env)
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        exec(self.cases[name]["code"][key],env)
                     outputs.append(env)
             if name=="loss-functions":
                 for example in outputs:

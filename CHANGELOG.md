@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.10.0
+
+- Restored the 1440px desktop frame and original Studio canvas proportions. Wide screens place predictions and metrics side by side when space allows.
+- Linked plots align with the main visualization. Results tables use the sidebar when they fit and expand below the plots when they need more room. The width control preserves the selected row.
+- Kept model internals and learning cards full width. Added 60px before theory on desktop and 36px on mobile.
+- Raised the default Playground height to 720px on tall displays. Shorter screens use a height relative to the viewport.
+
+## 1.9.0
+
+- Added four code tabs, a resizable CodeMirror 6 editor and numerical comparison with FastAPI across 28 lessons.
+- Moved custom execution entirely into browser workers. The FastAPI app no longer registers the server runner.
+- Aligned diagnostic panels with the main workspace and adapted lesson widths for wider displays.
+- Vectorized outlier flags, quadratic descent paths and batched tree predictions.
+
+## 1.8.0
+
+- Added editable Pyodide programs, two reference examples and linked custom results in each of 28 lessons.
+- Added a separate, opt-in Docker and gVisor runner for trusted demonstrations.
+- Cached projected Gradient Descent steps and FastAPI training batches for Linear and Logistic Regression.
+- Preserved chart and table elements during playback. Added Previous to iterative Studio models and an interactive Linear Regression cost surface.
+- Replaced DBSCAN’s heavy import in the interactive calculation with explicit core-point expansion. Added tests against scikit-learn.
+
 ## What Changed and Why
 
 ### 1. Live Loss Curve and Query Probe Explanations (Borrowed & Adapted)

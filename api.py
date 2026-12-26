@@ -16,8 +16,10 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.tree import DecisionTreeClassifier
 
 import lessons
+from training import router as training_router
 
-app = FastAPI(title="ML Algo Studio", version="1.6.0")
+app = FastAPI(title="ML Algo Studio", version="1.10.0")
+app.include_router(training_router)
 root = Path(__file__).parent
 for folder in ("js", "css"):
     app.mount("/" + folder, StaticFiles(directory=root / folder))
@@ -163,20 +165,28 @@ async def run_lesson(topic: str, request: Request):
         raise HTTPException(422,message) from exc
 
 
-@app.get("/lessons/{topic}/source")
-def lesson_source(topic:str):
-    fn = lessons.LESSONS.get(topic)
-    if not fn:
-        raise HTTPException(404,"Unknown lesson.")
+def build_source(fn):
     helpers = [lessons.table]
     if fn is lessons.line:
         helpers.append(lessons.residuals)
     if fn in (lessons.polynomial, lessons.bias_variance):
         helpers.append(lessons.fit_curve)
-    if fn in (lessons.forest, lessons.arena, lessons.boosting):
+    if fn in (lessons.forest, lessons.boosting):
+        helpers.append(lessons.tree_batch)
+    if fn is lessons.arena:
         helpers.append(lessons.tree_output)
     imports = "import math\nimport numpy as np\n"
-    if fn is lessons.density:
-        imports += "from sklearn.cluster import DBSCAN\n"
-    return {"source":imports+"\n"+"\n".join(inspect.getsource(f) for f in helpers+[fn]),
+    return {"source":imports+"\n"+"\n".join(inspect.getsource(f) for f in [fn]+helpers),
             "function":fn.__name__}
+
+
+# Capture each implementation once. While developing, file edits can otherwise
+# shift the line numbers used by inspect before the API worker has reloaded.
+SOURCES = {topic: build_source(fn) for topic, fn in lessons.LESSONS.items()}
+
+
+@app.get("/lessons/{topic}/source")
+def lesson_source(topic: str):
+    if topic not in SOURCES:
+        raise HTTPException(404, "Unknown lesson.")
+    return SOURCES[topic]

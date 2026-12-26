@@ -383,11 +383,61 @@
     }
   }
 
-  function stepCurrentModels() {
-    stepAlgoModel(state.algo, state.models, 101);
-    if (state.duelMode) {
-      stepAlgoModel(state.duelAlgo, state.duelModels, 202);
+  let waiting=false, cursor=0, recorded=[];
+  function clearFrames(){
+    Playback.invalidate();
+    recorded=[];
+    cursor=0;
+    state.playbackSource=null;
+    const prev=$('previousFrame');
+    if(prev)prev.disabled=true;
+  }
+  function remember(){
+    // The active model is replaced on each update. Store a bounded history.
+    if(recorded.length===81)recorded.shift();
+    recorded.push({models:{...state.models},duel:{...state.duelModels},source:state.playbackSource});
+    cursor=recorded.length-1;
+  }
+  function restoreFrame(index){
+    const frame=recorded[index];
+    if(!frame)return;
+    cursor=index;
+    state.models={...frame.models};
+    state.duelModels={...frame.duel};
+    state.playbackSource=frame.source||'Cached';
+    paintFrame();
+  }
+  async function stepCurrentModels(){
+    if(waiting||!state.points.length)return;
+    if(cursor+1<recorded.length)return restoreFrame(cursor+1);
+    if(!recorded.length)remember();
+    const logistic=state.algo==='logistic_reg';
+    let frame=null;
+    if(logistic || (state.algo==='linear_reg' && state.params.regSolver==='gd')){
+      const wasRunning=state.running, history=recorded, position=cursor;
+      waiting=true;
+      try{frame=await Playback.nextFrame(state);}
+      finally{waiting=false;}
+      if(history!==recorded || cursor!==position || (wasRunning&&!state.running))return;
     }
+    if(frame){
+      const args=frame.weights;
+      if(logistic){
+        const m=state.models.logistic;
+        state.models.logistic=ML.evalLogisticRegression(state.points,...args,m.epoch+1,m.lossHistory,m.accHistory);
+      }else{
+        const m=state.models.linear;
+        state.models.linear=ML.evalLinearRegression(state.points,...args,m.epoch+1,m.lossHistory,frame.clipped);
+      }
+    }else stepAlgoModel(state.algo,state.models,101);
+    state.playbackSource=frame?'FastAPI · cached':'Browser';
+    if(state.duelMode)stepAlgoModel(state.duelAlgo,state.duelModels,202);
+    remember();
+    paintFrame();
+  }
+  function paintFrame(){
+    const prev=$('previousFrame');
+    if(prev)prev.disabled=!cursor;
     const kmDone = state.algo === 'kmeans' && state.models.kmeans.converged && (!state.duelMode || state.duelAlgo !== 'kmeans' || state.duelModels.kmeans.converged);
     if (kmDone && state.running) {
       stopAnimation();
@@ -428,6 +478,7 @@
   }
 
   function recomputeAndRender() {
+    clearFrames();
     revision++;
     $('evaluation').hidden = !['knn','decision_tree'].includes(state.algo);
     $('evalStatus').textContent = '';
@@ -881,7 +932,7 @@
     if (state.points.length === 0) {
       els.curveTitle.textContent = 'Dynamic Analysis';
       els.curveLegend.textContent = '';
-      els.curveStage.innerHTML = '<div style="color:#475569;font-size:12px;padding:12px;text-align:center;">Add points or load a preset to view the live analysis chart.</div>';
+      Playback.patch(els.curveStage,'<div style="color:#475569;font-size:12px;padding:12px;text-align:center;">Add points or load a preset to view the live analysis chart.</div>');
       els.curveHint.textContent = '';
       return;
     }
@@ -899,7 +950,7 @@
 
       if (s1.data.length < 2 && (!s2 || s2.data.length < 2)) {
         els.curveLegend.textContent = `${s1.name}: ${s1.data[0] !== undefined ? s1.data[0].toFixed(3) : '—'}`;
-        els.curveStage.innerHTML = '<div style="color:#475569;font-size:12px;padding:18px;text-align:center;">Click Train or Step to watch the live curve unfold.</div>';
+        Playback.patch(els.curveStage,'<div style="color:#475569;font-size:12px;padding:18px;text-align:center;">Click Train or Step to watch the live curve unfold.</div>');
         els.curveHint.textContent = 'Lower loss is better. Try increasing Step Size (Learning Rate) to see how fast or unstable training becomes.';
         return;
       }
@@ -940,7 +991,7 @@
         els.curveLegend.textContent = `${s1.name}: ${s1.data[s1.data.length - 1].toFixed(3)}`;
       }
 
-      els.curveStage.innerHTML = `
+      Playback.patch(els.curveStage,`
         <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-label="Training curve">
           <line x1="${PAD_L}" y1="${PAD_T}" x2="${PAD_L}" y2="${H - PAD_B}" stroke="#cbd5e1" stroke-width="1"/>
           <line x1="${PAD_L}" y1="${H - PAD_B}" x2="${W - PAD_R}" y2="${H - PAD_B}" stroke="#cbd5e1" stroke-width="1"/>
@@ -949,7 +1000,7 @@
           <text x="${W - PAD_R}" y="${H - 6}" fill="#475569" font-size="10" text-anchor="end">Step ${maxLen}</text>
           ${rightAxis}${line1}${line2}
         </svg>
-      `;
+      `);
       els.curveHint.textContent = s1.diverged
         ? 'Warning: Loss is climbing! Lower the Step Size (Learning Rate) or click Reset Defaults.'
         : 'Lower loss means predictions match the labels better; dashed green tracks accuracy from 0% to 100%.';
@@ -1000,7 +1051,7 @@
         `;
       }).join('');
 
-      els.curveStage.innerHTML = `
+      Playback.patch(els.curveStage,`
         <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-label="Parameter sweep accuracy chart">
           <line x1="${PAD_L}" y1="${PAD_T}" x2="${PAD_L}" y2="${H - PAD_B}" stroke="#cbd5e1" stroke-width="1"/>
           <line x1="${PAD_L}" y1="${H - PAD_B}" x2="${W - PAD_R}" y2="${H - PAD_B}" stroke="#cbd5e1" stroke-width="1"/>
@@ -1010,7 +1061,7 @@
           <polyline fill="none" stroke="#1d4ed8" stroke-width="2" points="${poly}"/>
           ${dotsSvg}
         </svg>
-      `;
+      `);
       els.curveHint.textContent = a === 'knn'
         ? `Blue marker shows your current K=${activePt.param}. Highest leave-one-out accuracy on this sample is at K=${bestPt.param}.`
         : `Blue marker shows your current Depth=${activePt.param}. Drag Spread (Noise) higher to see shallow vs. deep trees trade off.`;
@@ -1025,7 +1076,7 @@
       const barMaxW = W - 150;
       const w1 = Math.max(4, p.ratio1 * barMaxW);
       const w2 = Math.max(4, p.ratio2 * barMaxW);
-      els.curveStage.innerHTML = `
+      Playback.patch(els.curveStage,`
         <svg viewBox="0 0 ${W} 104" width="${W}" height="104" aria-label="PCA explained variance chart">
           <text x="12" y="34" fill="#0f172a" font-size="12" font-weight="700">PC1</text>
           <rect x="54" y="18" width="${barMaxW}" height="24" rx="4" fill="#e2e8f0"/>
@@ -1037,7 +1088,7 @@
           <rect x="54" y="60" width="${w2.toFixed(1)}" height="24" rx="4" fill="#D55E00"/>
           <text x="${(54 + barMaxW + 10)}" y="76" fill="#0f172a" font-size="12" font-weight="700">${(p.ratio2 * 100).toFixed(1)}%</text>
         </svg>
-      `;
+      `);
       els.curveHint.textContent = 'When points lie along a tight diagonal, PC1 captures over 90% of the information; circular clouds split ~50% / 50%.';
       return;
     }
@@ -1059,7 +1110,7 @@
         return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1.5, bh).toFixed(1)}" fill="${col}"/>`;
       }).join('');
 
-      els.curveStage.innerHTML = `
+      Playback.patch(els.curveStage,`
         <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-label="OLS residual error chart">
           <line x1="${PAD_L}" y1="${midY}" x2="${W - PAD_R}" y2="${midY}" stroke="#94a3b8" stroke-width="1.2"/>
           <text x="${PAD_L - 6}" y="${PAD_T + 8}" fill="#475569" font-size="10" text-anchor="end">+${maxAbs.toFixed(1)}</text>
@@ -1068,7 +1119,7 @@
           <text x="${W - PAD_R}" y="${H - 6}" fill="#475569" font-size="10" text-anchor="end">Points sorted left → right by X</text>
           ${bars}
         </svg>
-      `;
+      `);
       els.curveHint.textContent = 'Blue bars sit above the line; orange bars sit below. Ordinary Least Squares balances squared errors across all points.';
       return;
     }
@@ -1099,7 +1150,7 @@
         return `<polyline fill="none" stroke="${col}" stroke-width="2.2" points="${pts}"/>`;
       }).join('');
 
-      els.curveStage.innerHTML = `
+      Playback.patch(els.curveStage,`
         <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-label="Naive Bayes 1D Gaussian curves">
           <line x1="${PAD_L}" y1="${H - PAD_B}" x2="${W - PAD_R}" y2="${H - PAD_B}" stroke="#cbd5e1" stroke-width="1"/>
           <text x="${PAD_L}" y="${H - 6}" fill="#475569" font-size="10">-5</text>
@@ -1107,7 +1158,7 @@
           <text x="${W - PAD_R}" y="${H - 6}" fill="#475569" font-size="10" text-anchor="end">+5</text>
           ${paths}
         </svg>
-      `;
+      `);
       els.curveHint.textContent = 'Where bell curves overlap, Naive Bayes becomes less certain and misclassifications rise.';
     }
   }
@@ -1257,6 +1308,14 @@
     const a = state.algo;
     const updateResults=()=>window.LiveResults?.studio(state,getActiveModelObj(a,state.models));
     const card = els.internalsCard;
+    if(a==='linear_reg'){
+      card.classList.remove('hidden');
+      els.internalsTitle.textContent='How slope and intercept change MSE';
+      els.internalsTabs.textContent='';
+      CostSurface.render(els.internalsStage,state.points,state.models.linear);
+      updateResults();
+      return;
+    }
     if (a === 'logistic_reg') {
       card.classList.remove('hidden');
       els.internalsTitle.textContent='From a point to its prediction';
@@ -1331,7 +1390,7 @@
       card.classList.remove('hidden');
       els.internalsTitle.textContent = 'Neural Network Weights (Blue = Positive, Orange = Negative)';
       els.internalsTabs.innerHTML = '';
-      els.internalsStage.innerHTML = renderNeuralNetSVG(state.models.nn);
+      Playback.patch(els.internalsStage,renderNeuralNetSVG(state.models.nn));
     } else {
       card.classList.add('hidden');
     }
@@ -1402,6 +1461,7 @@
       <div class="toolbar-group">
         ${showStep ? `
           <button class="btn btn-sm btn-primary" type="button" id="runToggleBtn">${state.running ? 'Pause' : 'Train'}</button>
+          <button class="btn btn-sm" type="button" id="previousFrame" ${cursor ? "" : "disabled"}>Previous</button>
           <button class="btn btn-sm" type="button" id="stepBtn">Step</button>
           <div class="speed-group" role="group" aria-label="Playback speed">
             ${[0.5, 1, 2].map(sp => `<button class="speed-btn ${state.playbackSpeed === sp ? 'active' : ''}" type="button" data-speed="${sp}">${sp}×</button>`).join('')}
@@ -1437,7 +1497,8 @@
     }
 
     const stepBtn = $('stepBtn');
-    if (stepBtn) stepBtn.addEventListener('click', stepCurrentModels);
+    $('previousFrame')?.addEventListener('click',()=>{stopAnimation();restoreFrame(cursor-1);});
+    if (stepBtn) stepBtn.addEventListener('click', ()=>{stopAnimation();stepCurrentModels();});
 
     els.toolbar.querySelectorAll('[data-speed]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1641,11 +1702,31 @@
     els.modelControlsBox.innerHTML = html;
 
     const regSolver = $('regSolverSelect');
-    if (regSolver) regSolver.addEventListener('change', e => { stopAnimation(); state.params.regSolver = e.target.value; renderToolbar(); renderModelControls(); recomputeAndRender(); });
+    if (regSolver) regSolver.addEventListener('change',e=>{
+      stopAnimation();
+      state.params.regSolver=e.target.value;
+      // The OLS optimum has zero gradient. Start iterative training at the origin.
+      if(state.params.regSolver==='gd'){
+        for(const bag of [state.models,state.duelModels])bag.linear=ML.evalLinearRegression(state.points,0,0);
+      }
+      renderToolbar();
+      renderModelControls();
+      recomputeAndRender();
+    });
     const showRes = $('showResidualsSelect');
     if (showRes) showRes.addEventListener('change', e => { state.params.showResiduals = e.target.value === '1'; drawAllCanvases(); });
     const lrSlider = $('lrSlider');
-    if (lrSlider) lrSlider.addEventListener('input', e => { state.params.lr = Number(e.target.value); $('lrVal').textContent = state.params.lr; });
+    if (lrSlider) lrSlider.addEventListener('input', e => {
+      clearFrames();
+      state.params.lr=Number(e.target.value);
+      $('lrVal').textContent=state.params.lr;
+      const host=$('studioResults');
+      if(host?.payload){
+        const data=JSON.parse(host.payload);
+        data.params.lr=state.params.lr;
+        host.payload=JSON.stringify(data);
+      }
+    });
     const nnHidSlider = $('nnHidSlider');
     if (nnHidSlider) nnHidSlider.addEventListener('input', e => { stopAnimation(); state.params.nnHidden = Number(e.target.value); $('nnHidVal').textContent = state.params.nnHidden; recomputeAndRender(); });
     const nnActSelect = $('nnActSelect');
@@ -1845,6 +1926,7 @@
       cards.push({ label: 'R² Score', value: m.valid ? m.r2.toFixed(3) : '—' });
       cards.push({label:'MSE',value:m.valid ? m.mse.toFixed(4) : '—'});
       if (state.points.length>1 && new Set(state.points.map(p=>p.x)).size===1) cards.push({label:'Slope',value:'Not unique'});
+      cards.push({label:'MAE',value:m.valid?(state.points.reduce((sum,p)=>sum+Math.abs(p.y-m.w*p.x-m.b),0)/state.points.length).toFixed(4):'—'});
       cards.push({ label: 'RMSE', value: m.valid ? m.rmse.toFixed(3) : '—' });
     } else if (a === 'logistic_reg') {
       const m = state.models.logistic;
@@ -1900,12 +1982,12 @@
       cards.push({ label: 'PC2 Variance', value: p.valid ? `${(p.ratio2 * 100).toFixed(1)}%` : '—' });
     }
 
-    els.metricsGrid.innerHTML = cards.map(c => `
+    Playback.patch(els.metricsGrid,cards.map(c => `
       <div class="metric-card">
         <div class="metric-label">${c.label}</div>
         <div class="metric-value">${c.value}</div>
       </div>
-    `).join('');
+    `).join(''));
   }
 
   function renderDataTable() {
@@ -2202,6 +2284,7 @@
   };
   window.addEventListener('mlas:view-change', () => {
     if (state.running) stopAnimation();
+    if(waiting)clearFrames();
     if(els.canvas && !document.getElementById('view-studio').classList.contains('hidden'))renderInternals();
   });
   window.selectAlgo = selectAlgo;

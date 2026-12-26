@@ -8,7 +8,7 @@ global.document={
 };
 global.setTimeout=()=>0;
 global.MLAlgorithms=require('../js/algorithms');
-for(const file of ['catalog','labs_foundations','labs_advanced','liveResults','education']){
+for(const file of ['catalog','labs_foundations','labs_advanced','liveResults','examples','education']){
   require(path.resolve(__dirname,'../js/'+file+'.js'));
 }
 const ctx = new Proxy({},{get:(o,k)=>o[k]??(()=>{})});
@@ -43,6 +43,6 @@ for(const item of MLCatalog.ALGORITHMS){
     def.render(canvas,s,{setMetrics(){}});
     LiveResults.lab(id,s,def);
   }
-  inputs[id]={payload:JSON.parse(host.payload),code:EDUCATION_DATA[id].code};
+  inputs[id]={payload:JSON.parse(host.payload),code:Object.fromEntries(["snippet","numpy","sklearn"].map(key=>[key,lessonExample(id,EDUCATION_DATA[id].code,key)]))};
 }
 process.stdout.write(JSON.stringify(inputs));

@@ -149,7 +149,7 @@ expectedAlgos.forEach(algoId => {
       return el;
     };
     renderEducationSection(algoId);
-    const order = ['Theory and key formulas','Questions and common mistakes','Experiments: What Breaks','Python Reference Implementation','Live Python'];
+    const order = ['Theory and key formulas','Questions and common mistakes','Experiments: What Breaks','Python Reference Implementation','>From Scratch</button>', '>Vectorized (NumPy)</button>', '>Scikit-learn</button>', '>Playground</button>'];
     const indices = order.map(title=>renderedHTML.indexOf(title));
     if (!renderedHTML || renderedHTML.length < 500 || indices.some((v,i)=>v<0 || (i && v<=indices[i-1]))) {
       console.error(`- Render output for ${algoId} appears incomplete (length: ${renderedHTML ? renderedHTML.length : 0})`);
