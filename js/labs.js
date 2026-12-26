@@ -43,7 +43,18 @@
     const def = window.MLLabsRegistry[activeId];
     const canvas = document.getElementById('labCanvas');
     if (!def || !canvas) return;
-    def.render(canvas, activeState, { setMetrics: renderMetrics });
+    def.render(canvas, activeState, { setMetrics: renderMetrics, setRows: (title,columns,rows) => {
+      const host = document.getElementById('labLiveRows');
+      if (!host) return;
+      host.innerHTML = '<h3>'+escapeHtml(title)+'</h3><div class="xl-scroll" tabindex="0"><table><thead><tr>'+
+        columns.map(c=>'<th>'+escapeHtml(c)+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(row=>'<tr>'+row.map(v=>'<td>'+escapeHtml(v)+'</td>').join('')+'</tr>').join('')+
+        '</tbody></table></div>';
+    } });
+    if (activeId==='backpropagation') {
+      const weight = document.getElementById('lab-ctrl-w2');
+      if (weight?.closest) weight.closest('.control-row').hidden = activeState.layers===1;
+    }
 
     const countBadge = document.getElementById('labPointCount');
     if (countBadge) {
@@ -68,7 +79,14 @@
     });
   }
 
+  let cleanup;
+  function pause() {
+    if (cleanup) cleanup();
+  }
+  window.addEventListener('mlas:view-change',pause);
+
   function openLab(id) {
+    pause();
     const root = document.getElementById('labRoot');
     const reg = window.MLLabsRegistry || {};
     const def = reg[id];
@@ -114,10 +132,19 @@
         .filter(Boolean)
         .join('');
 
+    cleanup = null;
+    if (id === 'loss-functions' || id === 'gradient-descent') {
+      activeId = null;
+      cleanup = window.LiveExperiments.mount(root,id,meta,navChips);
+      root.querySelectorAll('[data-open-algo]').forEach(btn => {
+        btn.onclick = () => window.MLPortal.openAlgorithm(btn.dataset.openAlgo);
+      });
+      return;
+    }
     root.innerHTML = `
       <div class="lab-shell">
         <div class="studio-breadcrumb" style="margin-bottom:14px;">
-          <a href="#home" data-nav-view="home">Home</a>
+          <a href="#studio" data-nav-view="studio">Studio</a>
           <span aria-hidden="true">/</span>
           <a href="#visualizations" data-nav-view="visualizations">Visualizations</a>
           <span aria-hidden="true">/</span>
@@ -146,6 +173,7 @@
               </div>
             </div>
             <div class="metrics-grid" id="labMetrics" style="margin-top:14px;"></div>
+            <div id="labLiveRows"></div>
           </div>
 
           <aside class="lab-controls-col">
@@ -195,6 +223,7 @@
           </aside>
         </div>
 
+        <section class="education-section" id="labEducationSection" aria-label="Algorithm Theory &amp; Reference Guide" style="margin-top:32px;"></section>
         <div class="studio-path-nav" style="padding:0;margin-top:24px;">
           <div class="studio-path-col">
             <span class="studio-path-label">Prerequisites</span>
@@ -206,7 +235,7 @@
           </div>
         </div>
 
-        <section class="education-section" id="labEducationSection" aria-label="Algorithm Theory &amp; Reference Guide" style="margin-top:32px;"></section>
+
       </div>
     `;
 
@@ -283,6 +312,16 @@
       const rh = rect.height || 400;
       const px = clientX - rect.left;
       const py = clientY - rect.top;
+      if (activeId === 'decision-boundaries') {
+        const cw = (rw-30)/2, ch = (rh-30)/2;
+        const u = px - (px < rw/2 ? 10 : 20+cw);
+        const v = py - (py < rh/2 ? 10 : 20+ch);
+        return {x:10*u/cw-5,y:5-10*v/ch};
+      }
+      if (activeId==='polynomial-regression') {
+        bounds.xMax=activeState.extrap;
+        bounds.xMin=-activeState.extrap;
+      }
       const clampedPx = Math.max(0, Math.min(rw, px));
       const clampedPy = Math.max(0, Math.min(rh, py));
       const x = bounds.xMin + (clampedPx / rw) * (bounds.xMax - bounds.xMin);

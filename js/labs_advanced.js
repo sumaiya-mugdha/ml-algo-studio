@@ -156,11 +156,12 @@
         const c = themeColors();
         const { ctx, w, h } = setupCanvas(canvas);
 
-        const pts = s.points || this.getDefaultPoints(s.dataset || 'moons', s.samples || 40, s.noise || 0.15);
-        s.points = pts;
+        s.points ??= this.getDefaultPoints(s.dataset || 'moons', s.samples || 40, s.noise || 0.15);
 
         const kVal = typeof s.k === 'number' ? s.k : 5;
 
+        // Use the same deterministic, stratified split for every classifier.
+        const {train: pts, test} = window.MLAlgorithms.splitArena(s.points);
         // 1. Fit Model 1: Logistic Regression (Linear)
         let w1 = 0, w2 = 0, b = 0;
         const n = pts.length || 1;
@@ -182,97 +183,18 @@
         const predLogistic = (x, y) => (w1 * x + w2 * y + b >= 0 ? 1 : 0);
 
         // 2. Fit Model 2: KNN
-        const predKNN = (x, y) => {
-          if (!pts.length) return 0;
-          const dists = pts.map((p) => ({ dist: (p.x - x) ** 2 + (p.y - y) ** 2, label: p.label }));
-          dists.sort((a, b) => a.dist - b.dist);
-          const topK = dists.slice(0, Math.min(kVal, dists.length));
-          let sum = 0;
-          for (const d of topK) sum += d.label;
-          return sum >= topK.length / 2 ? 1 : 0;
-        };
+        const predKNN = (x,y) => window.MLAlgorithms.predictKNN(pts, {x,y}, kVal, 'euclidean').label;
 
-        // 3. Fit Model 3: Non-Linear RBF SVM (Dual RBF kernel classifier)
-        const gamma = 0.38;
-        const alphas = new Float32Array(pts.length);
-        for (let iter = 0; iter < 30; iter++) {
-          for (let i = 0; i < pts.length; i++) {
-            const pi = pts[i];
-            const yi = pi.label === 1 ? 1 : -1;
-            let score = 0;
-            for (let j = 0; j < pts.length; j++) {
-              if (alphas[j] !== 0) {
-                const yj = pts[j].label === 1 ? 1 : -1;
-                const d2 = (pi.x - pts[j].x) ** 2 + (pi.y - pts[j].y) ** 2;
-                score += alphas[j] * yj * Math.exp(-gamma * d2);
-              }
-            }
-            if (yi * score <= 1.0) {
-              alphas[i] = Math.min(2.5, alphas[i] + 0.15);
-            }
-          }
-        }
-        const predRBF = (x, y) => {
-          let score = 0;
-          for (let i = 0; i < pts.length; i++) {
-            if (alphas[i] !== 0) {
-              const yi = pts[i].label === 1 ? 1 : -1;
-              const d2 = (x - pts[i].x) ** 2 + (y - pts[i].y) ** 2;
-              score += alphas[i] * yi * Math.exp(-gamma * d2);
-            }
-          }
-          return score >= 0 ? 1 : 0;
-        };
+        const svm = window.MLAlgorithms.fitRBF(pts);
+        const predRBF = (x, y) => svm({x, y});
 
-        // 4. Fit Model 4: Decision Tree (Orthogonal Gini splits)
-        function buildTree(subpts, depth) {
-          if (!subpts.length || depth >= 3) {
-            const c1 = subpts.filter((p) => p.label === 1).length;
-            return { leaf: true, label: c1 >= subpts.length - c1 ? 1 : 0 };
-          }
-          let bestGini = 1.0, bestFeature = 'x', bestThresh = 0;
-          for (const feat of ['x', 'y']) {
-            for (let i = 0; i < subpts.length; i++) {
-              const th = subpts[i][feat];
-              const left = subpts.filter((p) => p[feat] <= th);
-              const right = subpts.filter((p) => p[feat] > th);
-              if (!left.length || !right.length) continue;
-              const giniOf = (arr) => {
-                const p1 = arr.filter((p) => p.label === 1).length / arr.length;
-                return 1 - p1 * p1 - (1 - p1) * (1 - p1);
-              };
-              const g = (left.length / subpts.length) * giniOf(left) + (right.length / subpts.length) * giniOf(right);
-              if (g < bestGini) {
-                bestGini = g;
-                bestFeature = feat;
-                bestThresh = th;
-              }
-            }
-          }
-          if (bestGini >= 0.49) {
-            const c1 = subpts.filter((p) => p.label === 1).length;
-            return { leaf: true, label: c1 >= subpts.length - c1 ? 1 : 0 };
-          }
-          return {
-            leaf: false,
-            feature: bestFeature,
-            thresh: bestThresh,
-            left: buildTree(subpts.filter((p) => p[bestFeature] <= bestThresh), depth + 1),
-            right: buildTree(subpts.filter((p) => p[bestFeature] > bestThresh), depth + 1)
-          };
-        }
-        const treeRoot = buildTree(pts, 0);
-        function evalTree(node, x, y) {
-          if (node.leaf) return node.label;
-          const val = node.feature === 'x' ? x : y;
-          return val <= node.thresh ? evalTree(node.left, x, y) : evalTree(node.right, x, y);
-        }
-        const predTree = (x, y) => evalTree(treeRoot, x, y);
+        const tree = window.MLAlgorithms.fitDecisionTree(pts, 3, 2);
+        const predTree = (x, y) => window.MLAlgorithms.predictTree(tree, {x,y});
 
         const models = [
-          { title: 'Logistic Regression (Linear)', pred: predLogistic, acc: 0, desc: 'Straight hyperlane cut' },
+          { title: 'Logistic Regression (Linear)', pred: predLogistic, acc: 0, desc: 'Straight hyperplane cut' },
           { title: `KNN (K=${kVal})`, pred: predKNN, acc: 0, desc: 'Localized Voronoi islands' },
-          { title: 'SVM (RBF Kernel)', pred: predRBF, acc: 0, desc: 'Smooth curved non-linear contour' },
+          { title: 'RBF SVM', pred: predRBF, acc: 0, desc: 'Smooth curved non-linear contour' },
           { title: 'Decision Tree (Depth 3)', pred: predTree, acc: 0, desc: 'Axis-aligned orthogonal splits' }
         ];
 
@@ -309,6 +231,7 @@
           }
           m.acc = Math.round((ok / Math.max(1, pts.length)) * 100);
 
+          m.test = test.length ? Math.round(100 * test.filter(p => m.pred(p.x,p.y) === p.label).length / test.length) + '%' : '—';
           // Sub-panel border
           ctx.strokeStyle = c.axis;
           ctx.lineWidth = 1.2;
@@ -323,26 +246,23 @@
 
           ctx.fillStyle = c.ink;
           ctx.font = '600 11px system-ui, sans-serif';
-          ctx.fillText(`${m.title} · ${m.acc}%`, ox + 12, oy + 21);
+          ctx.fillText(`${m.title}`, ox + 12, oy + 21);
 
-          // Plot points in this quadrant
-          for (const p of pts) {
+          // Held-out points use a larger radius.
+          for (const p of s.points) {
             ctx.fillStyle = p.label === 0 ? c.blue : c.orange;
             ctx.strokeStyle = c.dark ? '#ffffff' : '#000000';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.arc(tx(p.x), ty(p.y), 4.2, 0, Math.PI * 2);
+            ctx.arc(tx(p.x), ty(p.y), test.includes(p) ? 6 : 4.2, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }
         });
 
         ui.setMetrics([
-          { label: 'Dataset', value: s.dataset === 'circles' ? 'Concentric Rings' : s.dataset === 'xor' ? 'XOR Quadrants' : 'Two Moons' },
-          { label: 'Logistic Acc', value: `${models[0].acc}%` },
-          { label: 'KNN Acc', value: `${models[1].acc}%` },
-          { label: 'RBF SVM Acc', value: `${models[2].acc}%` },
-          { label: 'Tree Acc', value: `${models[3].acc}%` }
+          { label: 'Train / test (larger dots)', value: `${pts.length} / ${test.length}` },
+          ...models.map(m => ({label: m.title + ' · train / test', value: `${m.acc}% / ${m.test}`}))
         ]);
       }
     },
@@ -356,7 +276,7 @@
         { id: 'lift', label: '3D Lift (z = φ(x,y))', min: 0, max: 1.0, step: 0.05, value: 0.85 },
         { id: 'angle', label: 'Camera Azimuth (θ)', min: -3.14, max: 3.14, step: 0.05, value: 0.50 },
         { id: 'elevation', label: 'Camera Pitch (φ)', min: 0.15, max: 0.95, step: 0.05, value: 0.55 },
-        { id: 'kernel', label: 'Feature Map', type: 'select', value: 'poly', options: [['poly', 'Polynomial Lift: z = x² + y²'], ['rbf', 'RBF Lift: z = 1 - exp(-γ r²)']] }
+        { id: 'kernel', label: 'Feature Map', type: 'select', value: 'poly', options: [['poly', 'Polynomial height = 0.5 × lift × (x² + y²)'], ['rbf', 'Radial height = 1.8 × lift × (1 − exp(−0.75r²))']] }
       ],
       breakIt: {
         label: 'Collapse to 2D (Lift = 0)',
@@ -707,6 +627,8 @@
           return val <= node.th ? evalNode(node.left, x, y) : evalNode(node.right, x, y);
         }
 
+        ui.setRows?.('Class 1 at (0, 0) · average the probabilities', ['Tree','Probability'],
+          trees.map((tree,i)=>[i+1,evalNode(tree,0,0).toFixed(4)]));
         const predictProb = (x, y) => {
           let sum = 0;
           for (let i = 0; i < trees.length; i++) sum += evalNode(trees[i], x, y);
@@ -745,8 +667,8 @@
         ui.setMetrics([
           { label: 'Bagged Trees', value: `${numTrees} trees` },
           { label: 'Tree Depth', value: `Depth ${maxDepth}` },
-          { label: 'Ensemble Accuracy', value: `${acc}%` },
-          { label: 'Variance Effect', value: numTrees === 1 ? 'High Variance (Boxy)' : 'Smoothed (Averaged)' },
+          { label: 'Ensemble train accuracy', value: `${acc}%` },
+          { label:'Mean probability at (0, 0)', value:predictProb(0,0).toFixed(4) },
           { label: 'Dataset Size', value: `${pts.length} points` }
         ]);
       }
@@ -864,10 +786,14 @@
         // Train AdaBoost decision stumps
         let weights = new Array(pts.length).fill(1 / Math.max(1, pts.length));
         const stumps = [];
+        let stopReason = 'Round limit';
+        let perfect = null;
         for (let r = 0; r < numRounds; r++) {
           let best = { err: Infinity, axis: 'x', thr: 0, pol: 1 };
           for (const axis of ['x', 'y']) {
-            for (let thr = -3.4; thr <= 3.4; thr += 0.35) {
+            const sorted = [...new Set(pts.map(p=>p[axis]))].sort((a,b)=>a-b);
+            const cuts = sorted.map((v,i)=>i ? (v+sorted[i-1])/2 : v);
+            for (const thr of cuts) {
               for (const pol of [1, -1]) {
                 let err = 0;
                 for (let i = 0; i < pts.length; i++) {
@@ -878,7 +804,9 @@
               }
             }
           }
-          const e = Math.max(1e-4, Math.min(0.499, best.err));
+          if(best.err >= 0.5-1e-12){stopReason='No improvement over chance';break;}
+          if(best.err === 0){perfect=best;stopReason='Perfect split';break;}
+          const e = best.err;
           const alpha = 0.5 * Math.log((1 - e) / e);
           stumps.push({ ...best, alpha });
           let sum = 0;
@@ -892,6 +820,7 @@
 
         const pred = (x, y) => {
           let sc = 0;
+          if(perfect) return ((perfect.axis==='x'?x:y)>=perfect.thr?1:-1)*perfect.pol;
           for (const st of stumps) {
             sc += st.alpha * (((st.axis === 'x' ? x : y) >= st.thr ? 1 : -1) * st.pol);
           }
@@ -912,10 +841,12 @@
         }
 
         let ok = 0;
+        ui.setRows?.('Normalized weights after this round', ['ID','Target','Ensemble','Weight'],
+          pts.map((p,i)=>[i+1,p.yTrue,pred(p.x,p.y),weights[i].toFixed(5)]));
         const maxW = Math.max(...weights, 1e-4);
         pts.forEach((p, i) => {
           if (pred(p.x, p.y) === p.yTrue) ok++;
-          const rad = 3.5 + (weights[i] / maxW) * 9.5;
+          const rad = Math.max(3.5,13*Math.sqrt(weights[i]/maxW));
           ctx.fillStyle = p.yTrue === 1 ? c.orange : c.blue;
           ctx.beginPath();
           ctx.arc(tx(p.x), ty(p.y), rad, 0, Math.PI * 2);
@@ -927,8 +858,9 @@
 
         const acc = Math.round((ok / Math.max(1, pts.length)) * 100);
         ui.setMetrics([
-          { label: 'Stumps Chained', value: `${stumps.length} rounds` },
-          { label: 'Ensemble Accuracy', value: `${acc}%` },
+          { label: 'Rounds', value: String(stumps.length+Number(!!perfect)) },
+          {label:'Stop reason',value:stopReason},
+          { label: 'Ensemble train accuracy', value: `${acc}%` },
           { label: 'Max Point Weight', value: `${(maxW * 100).toFixed(1)}%` },
           { label: 'Injected Outliers', value: `${s.noise || 0}` }
         ]);
@@ -941,9 +873,9 @@
       hint: 'Adjust Epsilon and MinPts · Drag any point to see its status flip between Noise, Border, and Core live',
       pointControls: { label: 'Density Points', addBatchLabel: '+ Add Noise', resetLabel: 'Reset Clusters' },
       controls: [
-        { id: 'eps', label: 'Epsilon Radius (ε)', min: 0.4, max: 2.2, step: 0.1, value: 0.95 },
+        { id: 'eps', label: 'Epsilon Radius (ε)', min: 0.35, max: 2.2, step: 0.05, value: 0.95 },
         { id: 'minPts', label: 'MinPts Threshold', min: 2, max: 8, step: 1, value: 4 },
-        { id: 'samples', label: 'Point Count', min: 30, max: 80, step: 6, value: 52 }
+        { id: 'samples', label: 'Point Count', min: 30, max: 80, step: 1, value: 52 }
       ],
       breakIt: {
         label: 'Tiny ε = 0.35 (All Noise)',
@@ -1101,6 +1033,8 @@
           }
         });
 
+        ui.setRows?.('Neighborhoods · count includes the point itself',['ID','Role','Cluster','Count','Neighbors'],
+          pts.map((p,i)=>{const ns=neighbors(i);return [i+1,isCore[i]?'Core':labels[i]===-1?'Noise':'Border',labels[i]===-1?'—':labels[i]+1,ns.length,ns.map(j=>j+1).join(', ')];}));
         // Epsilon radius halo around first core point
         const firstCore = isCore.indexOf(true);
         if (firstCore >= 0) {
@@ -1126,11 +1060,11 @@
     /* 16. t-SNE */
     't-sne': {
       bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
-      hint: 'Adjust perplexity to balance local neighbor preservation vs global clustering · Progress slider unwinds embedding',
+      hint: 'Illustration only · The dots move toward preset centers. Drag to change progress.',
       pointControls: { label: 'Manifold View', addBatchLabel: '+ Add Cluster', resetLabel: 'Reset View' },
       controls: [
-        { id: 'perp', label: 'Perplexity', min: 3, max: 45, step: 2, value: 20 },
-        { id: 'iter', label: 'Embedding Progress', min: 0, max: 100, step: 5, value: 85 }
+        { id: 'perp', label: 'Perplexity', min: 3, max: 45, step: 1, value: 20 },
+        { id: 'iter', label: 'Animation progress', min: 0, max: 100, step: 5, value: 85 }
       ],
       breakIt: {
         label: 'Perplexity = 3 (Fragmented)',
@@ -1178,7 +1112,7 @@
         const colors = [c.blue, c.orange, c.green, c.purple, c.sky, c.red];
         const numClusters = 4 + (s.extraClusters || 0);
 
-        const t = (s.iter || 85) / 100;
+        const t = (s.iter ?? 85) / 100;
         const perp = typeof s.perp === 'number' ? s.perp : 20;
         const frag = perp < 8 ? (8 - perp) * 0.28 : 0;
         const spread = perp > 35 ? 0.95 : 0.42;
@@ -1209,9 +1143,9 @@
 
         ui.setMetrics([
           { label: 'Perplexity', value: String(perp) },
-          { label: 'Structure Regime', value: perp < 8 ? 'Over-fragmented (Islands)' : perp > 35 ? 'Global / Merged' : 'Balanced Local Manifold' },
-          { label: 'Progress', value: `${s.iter || 85}%` },
-          { label: 'Embedded Points', value: `${totalPts} points` }
+          { label: 'Illustrated layout', value: perp < 8 ? 'Over-fragmented (Islands)' : perp > 35 ? 'Global / Merged' : 'Balanced Local Manifold' },
+          { label: 'Progress', value: `${s.iter ?? 85}%` },
+          { label: 'Example points', value: `${totalPts} points` }
         ]);
       }
     },
@@ -1324,6 +1258,12 @@
           ctx.lineTo(tx(1.5), ty((-s.b - s.w1 * 1.5) / s.w2));
           ctx.stroke();
         }
+        else if (Math.abs(s.w1)>1e-4) {
+          ctx.strokeStyle=c.purple;ctx.beginPath();ctx.moveTo(tx(-s.b/s.w1),0);ctx.lineTo(tx(-s.b/s.w1),h);ctx.stroke();
+        }
+        ui.setRows?.('Truth table · score ≥ 0 predicts 1', ['Source','x₁','x₂','Target','Score','Prediction','Match'],
+          data.map(([x,y,t],i)=>{const score=x*s.w1+y*s.w2+s.b, pred=Number(score>=0);
+            return [i<4?s.gate.toUpperCase():'Extra',x,y,t,score.toFixed(3),pred,pred===t?'Yes':'No'];}));
         let ok = 0;
         for (const [x, y, target] of data) {
           const pred = s.w1 * x + s.w2 * y + s.b >= 0 ? 1 : 0;
@@ -1348,7 +1288,7 @@
       hint: 'Select activation function · Drag probe x along canvas to inspect live derivative magnitudes',
       pointControls: { label: 'Probe & Samples', addBatchLabel: '+ Random Probe', resetLabel: 'Reset Probe' },
       controls: [
-        { id: 'fn', label: 'Activation', type: 'select', value: 'sigmoid', options: [['sigmoid', 'Sigmoid'], ['tanh', 'Tanh'], ['relu', 'ReLU'], ['leaky', 'Leaky ReLU'], ['gelu', 'GELU']] },
+        { id: 'fn', label: 'Activation', type: 'select', value: 'sigmoid', options: [['sigmoid', 'Sigmoid'], ['tanh', 'Tanh'], ['relu', 'ReLU'], ['leaky', 'Leaky ReLU (slope 0.1)'], ['gelu', 'GELU (tanh approximation)']] },
         { id: 'x', label: 'Input Probe (x)', min: -8, max: 8, step: 0.2, value: 0.8 }
       ],
       breakIt: {
@@ -1396,7 +1336,7 @@
         ctx.strokeStyle = c.blue; ctx.lineWidth = 2.6; ctx.beginPath();
         for (let px = 0; px <= w; px += 3) {
           const x = -8 + (16 * px) / w;
-          const y = Math.max(-3, Math.min(4, f(x)));
+          const y = f(x);
           px === 0 ? ctx.moveTo(px, ty(y)) : ctx.lineTo(px, ty(y));
         }
         ctx.stroke();
@@ -1411,17 +1351,18 @@
         ctx.stroke(); ctx.setLineDash([]);
 
         // Probe line
+        const corner = s.x===0 && ['relu','leaky'].includes(s.fn);
         const fx = f(s.x), gx = df(s.x);
         ctx.strokeStyle = c.purple; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(tx(s.x), 0); ctx.lineTo(tx(s.x), h); ctx.stroke();
         ctx.fillStyle = c.blue; ctx.beginPath(); ctx.arc(tx(s.x), ty(fx), 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = c.orange; ctx.beginPath(); ctx.arc(tx(s.x), ty(gx), 5.5, 0, Math.PI * 2); ctx.fill();
+        if (!corner) { ctx.fillStyle = c.orange; ctx.beginPath(); ctx.arc(tx(s.x), ty(gx), 5.5, 0, Math.PI * 2); ctx.fill(); }
 
         ui.setMetrics([
           { label: 'Input x', value: s.x.toFixed(1) },
           { label: 'Output f(x) (Blue)', value: fx.toFixed(4) },
-          { label: "Derivative f'(x) (Orange)", value: gx.toFixed(4) },
-          { label: 'Saturation Status', value: Math.abs(gx) < 0.05 ? 'Vanishing Gradient (Frozen)' : 'Active Gradient' }
+          { label: "Derivative f'(x) (Orange)", value: corner ? 'No unique slope' : gx.toFixed(4) },
+          { label: 'Saturation Status', value: corner ? 'Corner' : Math.abs(gx) < 0.05 ? 'Small slope' : 'Active Gradient' }
         ]);
       }
     },
@@ -1494,6 +1435,10 @@
           grads[l] = grads[l + 1] * aOut * (1 - aOut) * wt;
         }
 
+        const dw=acts.slice(1).map((out,i)=>grads[i+1]*out*(1-out)*acts[i]);
+        ui.setRows?.('Forward values and backward gradients · target 0.9',
+          ['Layer','Input','Weight','Output','dL / d output','Weight contribution'],
+          dw.map((v,i)=>[i+1,acts[i].toFixed(5),i===0?'w₁':'shared w₂',acts[i+1].toFixed(5),grads[i+1].toFixed(5),v.toFixed(6)]));
         const nNodes = acts.length;
         const padX = 56;
         const xs = acts.map((_, i) => padX + (i / Math.max(1, nNodes - 1)) * (w - padX * 2));
@@ -1521,8 +1466,9 @@
         ui.setMetrics([
           { label: 'Prediction ŷ', value: yhat.toFixed(3) },
           { label: 'Loss (target 0.9)', value: loss.toFixed(4) },
-          { label: 'First-Layer Grad |∇|', value: Math.abs(grads[0]).toFixed(5) },
-          { label: 'Gradient Status', value: Math.abs(grads[0]) < 1e-4 ? 'Vanished (Frozen Updates)' : 'Healthy Gradient Flow' }
+          {label:'dL / dx',value:grads[0].toFixed(6)},
+          {label:'dL / dw₁',value:dw[0].toFixed(6)},
+          ...(s.layers>1?[{label:'dL / dw₂ (shared)',value:dw.slice(1).reduce((a,b)=>a+b,0).toFixed(6)}]:[])
         ]);
       }
     },
@@ -1539,7 +1485,7 @@
       breakIt: {
         label: 'Extreme Temperature (T = 15)',
         apply: (s) => { s.temp = 15; },
-        note: 'High temperature flattens softmax into a uniform 12.5% distribution—the token loses all contextual focus.'
+        note: 'High temperature moves the weights closer to equal shares of 12.5%.'
       },
       addPointsBatch(s) {
         s.queryIdx = String((Number(s.queryIdx || 0) + 1) % 8);
@@ -1588,7 +1534,8 @@
         ];
         const qi = Number(s.queryIdx) || 0;
         const raw = affinities[qi];
-        const exps = raw.map((v) => Math.exp(v / s.temp));
+        const peak = Math.max(...raw);
+        const exps = raw.map(v => Math.exp((v-peak)/s.temp));
         const sum = exps.reduce((a, b) => a + b, 0);
         const probs = exps.map((v) => v / sum);
 
@@ -1622,12 +1569,14 @@
         });
         ctx.textAlign = 'left';
 
+        ui.setRows?.('Illustrative attention · '+tokens[qi]+' at position '+(qi+1),['Position','Key','Raw score','Score / T','Weight'],
+          tokens.map((tok,i)=>[i+1,tok,raw[i],(raw[i]/s.temp).toFixed(3),(100*probs[i]).toFixed(2)+'%']));
         const topIdx = probs.indexOf(Math.max(...probs));
         ui.setMetrics([
           { label: 'Query Token', value: `"${tokens[qi]}"` },
           { label: 'Top Attended Key', value: `"${tokens[topIdx]}" (${Math.round(probs[topIdx] * 100)}%)` },
           { label: 'Temperature', value: s.temp.toFixed(1) },
-          { label: 'Entropy Regime', value: s.temp > 5 ? 'High Entropy (Dispersed)' : s.temp < 0.5 ? 'Low Entropy (Argmax Peak)' : 'Calibrated Focus' }
+          { label: 'Entropy (nats)', value: (-probs.reduce((a,p)=>a+p*Math.log(p),0)).toFixed(3) }
         ]);
       }
     }

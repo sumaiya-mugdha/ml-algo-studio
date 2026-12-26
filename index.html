@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-surface="soft">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -35,14 +35,6 @@
           </svg>
           <span class="search-trigger-label">Search</span>
           <span class="kbd-hint">Ctrl+K</span>
-        </button>
-
-        <button type="button" class="mode-btn" id="surfaceToggleBtn" aria-pressed="false" title="Switch Soft vs. Flat surface">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="14" height="14" rx="2"></rect>
-            <path d="M7 21h12a2 2 0 0 0 2-2V7"></path>
-          </svg>
-          <span class="mode-btn-text">Soft</span>
         </button>
 
         <button type="button" class="mode-btn" id="themeToggleBtn" aria-pressed="false" title="Switch Light vs. Dark theme">
@@ -83,6 +75,14 @@
   </section>
 
   <div id="view-studio" class="portal-view hidden">
+    <section id="studioChooser" class="portal-container" hidden>
+      <h1>Choose your experiment</h1>
+      <p>Pick one algorithm or compare two classifiers on the same dataset.</p>
+      <div id="studioChoices"></div>
+      <div class="choice-actions"><span role="status" id="pairNote"></span>
+        <button id="beginStudio" class="btn btn-primary" disabled>Start</button></div>
+    </section>
+    <div id="workspace">
     <div class="studio-subbar">
       <div class="studio-subbar-inner">
         <div class="studio-breadcrumb" aria-label="Breadcrumb">
@@ -215,8 +215,8 @@
           </summary>
           <div class="drawer-body">
             <div class="input-inline-3">
-              <input type="number" id="inputX" step="0.1" min="-5" max="5" aria-label="Point X coordinate" value="1.5">
-              <input type="number" id="inputY" step="0.1" min="-5" max="5" aria-label="Point Y coordinate" value="2.0">
+              <input type="number" id="inputX" step="any" min="-1000000" max="1000000" aria-label="Point X coordinate" value="1.5">
+              <input type="number" id="inputY" step="any" min="-1000000" max="1000000" aria-label="Point Y coordinate" value="2.0">
               <div id="inputLabelWrap">
                 <input type="number" id="inputLabel" step="1" min="0" max="2" aria-label="Point class label" value="0">
               </div>
@@ -225,6 +225,7 @@
 
             <div class="control-row">
               <label class="control-label" for="csvInput"><span>Bulk CSV (x, y, label)</span></label>
+              <small id="classMap" aria-live="polite"></small>
               <textarea id="csvInput" placeholder="-2.1, -1.4, 0&#10;1.8, 2.2, 1"></textarea>
               <div class="toolbar-group">
                 <button class="btn btn-sm btn-primary" id="importCsvBtn" type="button">Load CSV</button>
@@ -232,6 +233,12 @@
               </div>
             </div>
 
+            <section id="evaluation" hidden>
+              <button class="btn btn-sm" id="evaluate" type="button">Evaluate with FastAPI</button>
+              <p>Scikit-learn reference model · about 80% training / 20% test. Sends current points to this server.</p>
+              <div role="status" id="evalStatus"></div>
+              <div id="scores" aria-live="polite"></div>
+            </section>
             <div class="data-table-wrap">
               <table class="data-table">
                 <thead>
@@ -245,11 +252,11 @@
       </aside>
     </main>
 
-    <div class="studio-path-nav hidden" id="studioPathNav" aria-label="Prerequisites and next algorithms"></div>
-
     <section class="education-section" id="educationSection" aria-label="Algorithm Theory &amp; Reference Guide"></section>
+    <div class="studio-path-nav hidden" id="studioPathNav" aria-label="Prerequisites and next algorithms"></div>
   </div>
 
+  </div>
   <section id="view-path" class="portal-view hidden">
     <div class="portal-container" id="pathRoot"></div>
   </section>
@@ -304,7 +311,10 @@
   <script src="js/thumbnails.js"></script>
   <script src="js/labs_foundations.js"></script>
   <script src="js/labs_advanced.js"></script>
+  <script src="js/experiments.js"></script>
   <script src="js/labs.js"></script>
+  <script src="js/dataset.js"></script>
+  <script src="js/evaluation.js"></script>
   <script src="js/app.js"></script>
   <script src="js/portal.js"></script>
   <script src="js/home.js"></script>

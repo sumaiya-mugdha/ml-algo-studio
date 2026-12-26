@@ -102,3 +102,21 @@ assert(pca.valid, 'PCA should be valid');
 assert(Math.abs(pca.ratio1 - 1.0) < 1e-6, `Expected PC1 ratio ~1.0, got ${pca.ratio1}`);
 
 console.log('ALL 12 ALGORITHM UNIT TESTS PASSED');
+
+const data = require('../js/dataset');
+const csv = '7,7,Bad\n7,4,Bad\n3,4,Good\n1,4,Good';
+const {points,names} = data.parse(csv);
+assert.strictEqual(data.serialize(points,names),csv);
+assert(data.extent(points)>7);
+assert.strictEqual(names[ML.predictKNN(points,{x:3,y:7},3,'euclidean').label],'Good');
+assert.throws(()=>data.parse('2,,Good'));
+assert.throws(()=>data.parse('Infinity,0,1'));
+assert.throws(()=>data.parse('1,1,A\n2,2,B\n3,3,C',2));
+assert.strictEqual(ML.evalLinearRegression([{x:0,y:4},{x:1,y:4}],0,3).r2,0);
+assert.strictEqual(ML.fitPCA([{x:2,y:2},{x:2,y:2}]).valid,false);
+const split = ML.splitArena(points);
+assert.deepStrictEqual(split, ML.splitArena(points));
+assert.strictEqual(split.test.length,2);
+assert(split.train.every(p=>!split.test.includes(p)));
+assert.strictEqual(new Set([...split.train,...split.test]).size,4);
+console.log('CSV, split, PCA and regression edge cases passed');

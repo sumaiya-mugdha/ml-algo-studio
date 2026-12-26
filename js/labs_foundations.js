@@ -108,6 +108,29 @@
     return s;
   }
 
+  // Unit variance centered features. Gram matrix has diagonal 1 and off-diagonal rho.
+  // Minimize half the mean squared loss plus lambda * (alpha L1 + (1-alpha) L2²/2).
+  function regularize(a,b,rho,lambda,alpha) {
+    let x=a,y=b;
+    const shrink = v => Math.sign(v)*Math.max(0,Math.abs(v)-lambda*alpha)/(1+lambda*(1-alpha));
+    for(let step=0;step<200;step++) {
+      const u=shrink(a+rho*(b-y));
+      const v=shrink(b+rho*(a-u));
+      if(Math.max(Math.abs(x-u),Math.abs(y-v))<1e-12) return [u,v];
+      x=u; y=v;
+    }
+    return [x,y];
+  }
+  function contour(ctx,tx,ty,a,b,rho,r) {
+    // Parameterize in data space before mapping to a non-square canvas.
+    for(let i=0;i<=96;i++) {
+      const theta=i*Math.PI/48;
+      const u=r*Math.cos(theta)/Math.sqrt(2*(1+rho));
+      const v=r*Math.sin(theta)/Math.sqrt(2*(1-rho));
+      ctx[i?'lineTo':'moveTo'](tx(a+u+v),ty(b+u-v));
+    }
+  }
+
   const LABS = {
     /* 1. What Is a Model? */
     'what-is-a-model': {
@@ -219,296 +242,28 @@
         }
         const n = pts.length;
         const mse = n ? sse / n : 0;
+        ui.setRows?.('Prediction errors', ['Point','x','Actual y','Predicted y','Gap','Gap²'], pts.map((p,i)=>{
+          const pred=s.w*p.x+s.b, gap=p.y-pred;
+          return [i+1,p.x,p.y,pred.toFixed(3),gap.toFixed(3),(gap*gap).toFixed(3)];
+        }));
         const meanY = n ? sumY / n : 0;
         let ssTot = 0;
         for (const p of pts) ssTot += (p.y - meanY) * (p.y - meanY);
-        const r2 = ssTot > 1e-6 ? 1 - (sse / ssTot) : 0;
+        const r2 = ssTot > 0 ? 1 - (sse / ssTot) : null;
 
         ui.setMetrics([
           { label: 'Equation', value: `ŷ = ${s.w.toFixed(2)}x + ${s.b.toFixed(2)}` },
           { label: 'SSE Loss', value: sse.toFixed(2) },
           { label: 'MSE Loss', value: mse.toFixed(3) },
-          { label: 'R² Score', value: r2.toFixed(3) },
+          { label: 'R² Score', value: r2 === null ? 'No target spread' : r2.toFixed(3) },
           { label: 'Samples', value: String(pts.length) }
         ]);
       }
     },
 
-    /* 2. Loss Functions (MSE vs MAE) */
-    'loss-functions': {
-      bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 10.5 },
-      hint: 'Drag the red outlier point to test sensitivity · Use "+ Add Points" or "+ Add Outlier" to experiment',
-      pointControls: { label: 'Observations', addBatchLabel: '+ Add Points', addOutlier: true, resetLabel: 'Reset Points' },
-      controls: [
-        { id: 'lossType', label: 'Loss Metric', type: 'select', value: 'mse', options: [['mse', 'MSE (L2 Squared)'], ['mae', 'MAE (L1 Absolute)']] },
-        { id: 'samples', label: 'Inliers Count', min: 8, max: 40, step: 2, value: 16 },
-        { id: 'outlierY', label: 'Outlier Y Position', min: -3, max: 10, step: 0.25, value: 1.8 }
-      ],
-      breakIt: {
-        label: 'Drag outlier to y = 9.5',
-        apply: (s) => {
-          s.lossType = 'mse';
-          s.outlierY = 9.5;
-          if (s.points) {
-            const outPt = s.points.find((p) => p.outlier);
-            if (outPt) outPt.y = 9.5;
-          }
-        },
-        note: 'Squared error penalizes the single outlier quadratically, pulling the L2 line far off the main trend while L1 stays steady.'
-      },
-      getDefaultPoints(samples, outlierY) {
-        const rng = seeded(17);
-        const n = typeof samples === 'number' && samples > 0 ? samples : 16;
-        const yOut = typeof outlierY === 'number' ? outlierY : 1.8;
-        const pts = [];
-        for (let i = 0; i < n; i++) {
-          const x = -3 + (5.5 * i) / Math.max(1, n - 1);
-          pts.push({ x, y: 0.7 * x + 0.4 + (rng() - 0.5) * 0.8 });
-        }
-        pts.push({ x: 3.2, y: yOut, outlier: true });
-        return pts;
-      },
-      addPointsBatch(s) {
-        s.samples = Math.min(40, (s.samples || 16) + 4);
-        const currentOutlier = (s.points || []).find((p) => p.outlier);
-        const yOut = currentOutlier ? currentOutlier.y : (typeof s.outlierY === 'number' ? s.outlierY : 1.8);
-        const xOut = currentOutlier ? currentOutlier.x : 3.2;
-        const newPts = this.getDefaultPoints(s.samples, yOut);
-        const outPt = newPts.find((p) => p.outlier);
-        if (outPt) { outPt.x = xOut; outPt.y = yOut; }
-        s.points = newPts;
-      },
-      addOutlierAction(s) {
-        if (!s.points) s.points = this.getDefaultPoints(s.samples || 16, s.outlierY);
-        s.outlierY = 9.5;
-        let outPt = s.points.find((p) => p.outlier);
-        if (outPt) {
-          outPt.x = 3.2;
-          outPt.y = 9.5;
-        } else {
-          s.points.push({ x: 3.2, y: 9.5, outlier: true });
-        }
-      },
-      findDraggable(s, pt, toPx, mouse) {
-        if (!s.points) return null;
-        const outPt = s.points.find((p) => p.outlier);
-        if (!outPt) return null;
-        const pos = toPx(outPt.x, outPt.y);
-        const d = Math.hypot(pos.px - mouse.px, pos.py - mouse.py);
-        if (d <= 22) return { type: 'outlier', point: outPt };
-        return null;
-      },
-      onDrag(s, handle, pt) {
-        if (handle.type === 'outlier' && handle.point) {
-          handle.point.x = Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100));
-          handle.point.y = Math.max(-3.8, Math.min(10.2, Math.round(pt.y * 100) / 100));
-          s.outlierY = Math.round(handle.point.y * 100) / 100;
-        }
-      },
-      onControlChange(s, cid, val) {
-        if (cid === 'samples') s.samples = Number(val);
-        if (cid === 'outlierY') s.outlierY = Number(val);
-        if (cid === 'samples') {
-          const currentOutlier = (s.points || []).find((p) => p.outlier);
-          const yOut = currentOutlier ? currentOutlier.y : s.outlierY;
-          const xOut = currentOutlier ? currentOutlier.x : 3.2;
-          s.points = this.getDefaultPoints(s.samples, yOut);
-          const outPt = s.points.find((p) => p.outlier);
-          if (outPt) { outPt.x = xOut; outPt.y = yOut; }
-        } else if (cid === 'outlierY') {
-          if (s.points) {
-            const outPt = s.points.find((p) => p.outlier);
-            if (outPt) outPt.y = val;
-          }
-        }
-      },
-      addPoint(s, pt) {
-        if (!s.points) s.points = this.getDefaultPoints(s.samples || 16, s.outlierY);
-        const isOutlier = pt.y > 6.0 || pt.y < -2.0;
-        s.points.push({ x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100, outlier: isOutlier });
-      },
-      deletePoint(s, pt) {
-        if (!s.points) s.points = this.getDefaultPoints(s.samples || 16, s.outlierY);
-        let bestIdx = -1, bestDist = 0.6;
-        for (let i = 0; i < s.points.length; i++) {
-          const d = Math.hypot(s.points[i].x - pt.x, s.points[i].y - pt.y);
-          if (d < bestDist) { bestDist = d; bestIdx = i; }
-        }
-        if (bestIdx !== -1) s.points.splice(bestIdx, 1);
-      },
-      resetPoints(s) {
-        delete s.points;
-        s.samples = 16;
-        s.outlierY = 1.8;
-        s.lossType = 'mse';
-      },
-      render(canvas, s, ui) {
-        const c = themeColors();
-        const { ctx, w, h } = setupCanvas(canvas);
-        const { tx, ty } = drawAxes(ctx, w, h, -4, 4, -4, 10.5, c);
-        if (!s.points) {
-          s.points = this.getDefaultPoints(s.samples || 16, s.outlierY);
-        } else {
-          const outPt = s.points.find((p) => p.outlier);
-          if (outPt && Math.abs(outPt.y - s.outlierY) > 0.01 && s._lastOutlierY !== s.outlierY) {
-            outPt.y = s.outlierY;
-          }
-        }
-        s._lastOutlierY = s.outlierY;
-        const pts = s.points;
-        const ptsToFit = pts.length ? pts : [{ x: -1, y: -1 }, { x: 1, y: 1 }];
-
-        // Fit L2 via OLS
-        const wL2 = solvePoly(ptsToFit, 1, 1e-6);
-        // Fit L1 via simple coordinate descent
-        let b1 = wL2[0], m1 = wL2[1];
-        for (let step = 0; step < 120; step++) {
-          let gm = 0, gb = 0;
-          for (const p of ptsToFit) {
-            const diff = m1 * p.x + b1 - p.y;
-            const sg = diff > 0 ? 1 : diff < 0 ? -1 : 0;
-            gm += sg * p.x; gb += sg;
-          }
-          m1 -= 0.015 * (gm / ptsToFit.length);
-          b1 -= 0.03 * (gb / ptsToFit.length);
-        }
-
-        // Draw both lines (active bold, comparison dashed)
-        const drawLine = (b0, m0, color, active) => {
-          ctx.strokeStyle = color;
-          ctx.lineWidth = active ? 2.8 : 1.5;
-          ctx.setLineDash(active ? [] : [5, 4]);
-          ctx.beginPath(); ctx.moveTo(tx(-4), ty(m0 * -4 + b0)); ctx.lineTo(tx(4), ty(m0 * 4 + b0)); ctx.stroke();
-          ctx.setLineDash([]);
-        };
-        drawLine(wL2[0], wL2[1], c.red, s.lossType === 'mse');
-        drawLine(b1, m1, c.green, s.lossType === 'mae');
-
-        const activeM = s.lossType === 'mse' ? wL2[1] : m1;
-        const activeB = s.lossType === 'mse' ? wL2[0] : b1;
-        let mse = 0, mae = 0, maxRes = 0;
-        for (const p of pts) {
-          const yhat = activeM * p.x + activeB;
-          const r = p.y - yhat;
-          const absR = Math.abs(r);
-          mse += r * r; mae += absR;
-          if (absR > maxRes) maxRes = absR;
-          ctx.strokeStyle = p.outlier ? c.red : 'rgba(100,116,139,0.45)';
-          ctx.lineWidth = p.outlier ? 2 : 1.1;
-          ctx.beginPath(); ctx.moveTo(tx(p.x), ty(p.y)); ctx.lineTo(tx(p.x), ty(yhat)); ctx.stroke();
-
-          if (p.outlier) {
-            // Draw prominent draggable ring for outlier
-            ctx.strokeStyle = c.red;
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(tx(p.x), ty(p.y), 9, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillStyle = c.red;
-            ctx.beginPath(); ctx.arc(tx(p.x), ty(p.y), 6, 0, Math.PI * 2); ctx.fill();
-          } else {
-            ctx.fillStyle = c.blue;
-            ctx.beginPath(); ctx.arc(tx(p.x), ty(p.y), 4.2, 0, Math.PI * 2); ctx.fill();
-          }
-        }
-        if (pts.length) {
-          mse /= pts.length;
-          mae /= pts.length;
-        }
-        ui.setMetrics([
-          { label: 'Active Fit', value: s.lossType === 'mse' ? 'MSE (Red Line)' : 'MAE (Green Line)' },
-          { label: 'MSE Loss', value: mse.toFixed(2) },
-          { label: 'MAE Loss', value: mae.toFixed(2) },
-          { label: 'Max Residual', value: maxRes.toFixed(2) },
-          { label: 'Samples', value: String(pts.length) }
-        ]);
-      }
-    },
-
-    /* 3. Gradient Descent (2D Contour) */
-    'gradient-descent': {
-      bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
-      hint: 'Click anywhere on the loss surface to set starting coordinates (w₀, b₀) · Adjust η to test convergence',
-      pointControls: { label: 'Start Position', resetLabel: 'Reset Start' },
-      controls: [
-        { id: 'lr', label: 'Learning Rate (η)', min: 0.02, max: 1.25, step: 0.02, value: 0.18 },
-        { id: 'steps', label: 'Iterations', min: 1, max: 40, step: 1, value: 18 }
-      ],
-      breakIt: {
-        label: 'Set η = 1.15 (Diverge)',
-        apply: (s) => {
-          s.lr = 1.15;
-          s.steps = 12;
-          delete s.startX;
-          delete s.startY;
-        },
-        note: 'The step size overshoots the valley walls and bounces outward toward infinity.'
-      },
-      onCanvasClick(s, pt) {
-        s.startX = Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100));
-        s.startY = Math.max(-3.8, Math.min(3.8, Math.round(pt.y * 100) / 100));
-      },
-      addPoint(s, pt) {
-        s.startX = Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100));
-        s.startY = Math.max(-3.8, Math.min(3.8, Math.round(pt.y * 100) / 100));
-      },
-      deletePoint(s) {
-        delete s.startX;
-        delete s.startY;
-      },
-      resetPoints(s) {
-        delete s.startX;
-        delete s.startY;
-        s.lr = 0.18;
-        s.steps = 18;
-      },
-      render(canvas, s, ui) {
-        const c = themeColors();
-        const { ctx, w, h } = setupCanvas(canvas);
-        const { tx, ty } = drawAxes(ctx, w, h, -4, 4, -4, 4, c);
-        // Contours of f(x,y) = 0.5*x^2 + 1.8*y^2
-        for (let lv = 1; lv <= 14; lv++) {
-          const rx = Math.sqrt(lv * 2);
-          const ry = Math.sqrt(lv / 1.8);
-          ctx.strokeStyle = c.dark ? 'rgba(96,165,250,0.22)' : 'rgba(37,99,235,0.20)';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.ellipse(tx(0), ty(0), (rx / 8) * w, (ry / 8) * h, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        let x = typeof s.startX === 'number' ? s.startX : -3.2;
-        let y = typeof s.startY === 'number' ? s.startY : 2.6;
-        const path = [{ x, y }];
-        let diverged = false;
-        for (let i = 0; i < s.steps; i++) {
-          const gx = x, gy = 3.6 * y;
-          x -= s.lr * gx;
-          y -= s.lr * gy;
-          if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 50 || Math.abs(y) > 50) {
-            diverged = true;
-            break;
-          }
-          path.push({ x, y });
-        }
-        ctx.strokeStyle = diverged ? c.red : c.orange;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        path.forEach((pt, idx) => {
-          if (idx === 0) ctx.moveTo(tx(pt.x), ty(pt.y));
-          else ctx.lineTo(tx(pt.x), ty(pt.y));
-        });
-        ctx.stroke();
-        path.forEach((pt, idx) => {
-          ctx.fillStyle = idx === 0 ? c.blue : (idx === path.length - 1 ? (diverged ? c.red : c.green) : c.orange);
-          ctx.beginPath(); ctx.arc(tx(pt.x), ty(pt.y), idx === 0 || idx === path.length - 1 ? 6 : 3, 0, Math.PI * 2); ctx.fill();
-        });
-        const finalLoss = 0.5 * x * x + 1.8 * y * y;
-        ui.setMetrics([
-          { label: 'Start (w₀, b₀)', value: `(${path[0].x.toFixed(2)}, ${path[0].y.toFixed(2)})` },
-          { label: 'Status', value: diverged ? 'Diverged!' : finalLoss < 0.05 ? 'Converged' : 'Descending' },
-          { label: 'Final Loss', value: diverged ? '∞' : finalLoss.toFixed(4) },
-          { label: 'Steps Taken', value: String(path.length - 1) }
-        ]);
-      }
-    },
+    // Custom SVG experiments are mounted by labs.js, with no generic canvas controls.
+    'loss-functions': { liveLesson:true },
+    'gradient-descent': { liveLesson:true },
 
     /* 4. Optimizers Race (SGD vs Momentum vs RMSProp vs Adam) */
     'optimizers': {
@@ -529,7 +284,7 @@
           delete s.startX;
           delete s.startY;
         },
-        note: 'Near a flat saddle point, vanilla SGD crawls while Momentum and Adam escape.'
+        note: 'Near a flat saddle point, plain gradient descent crawls while Momentum and Adam escape.'
       },
       onCanvasClick(s, pt) {
         s.startX = Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100));
@@ -578,7 +333,7 @@
           y: typeof s.startY === 'number' ? s.startY : defaultStart.y
         };
         const runners = [
-          { name: 'SGD', color: c.red, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] },
+          { name: 'Gradient descent', color: c.red, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] },
           { name: 'Momentum', color: c.orange, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] },
           { name: 'RMSProp', color: c.blue, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] },
           { name: 'Adam', color: c.green, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] }
@@ -586,8 +341,9 @@
 
         for (let t = 1; t <= s.steps; t++) {
           for (const r of runners) {
+            if (r.unstable) continue;
             const [gx, gy] = grad(r.x, r.y);
-            if (r.name === 'SGD') {
+            if (r.name === 'Gradient descent') {
               r.x -= s.lr * gx; r.y -= s.lr * gy;
             } else if (r.name === 'Momentum') {
               r.vx = 0.85 * r.vx - s.lr * gx;
@@ -607,11 +363,12 @@
               const my = r.vy / (1 - Math.pow(0.9, t));
               const vx = r.sx / (1 - Math.pow(0.99, t));
               const vy = r.sy / (1 - Math.pow(0.99, t));
-              r.x -= (s.lr * 1.4 * mx) / (Math.sqrt(vx) + 1e-6);
-              r.y -= (s.lr * 1.4 * my) / (Math.sqrt(vy) + 1e-6);
+              r.x -= (s.lr * mx) / (Math.sqrt(vx) + 1e-6);
+              r.y -= (s.lr * my) / (Math.sqrt(vy) + 1e-6);
             }
-            r.x = Math.max(-4.5, Math.min(4.5, r.x));
-            r.y = Math.max(-4.5, Math.min(4.5, r.y));
+            if (!Number.isFinite(r.x+r.y) || Math.max(Math.abs(r.x),Math.abs(r.y))>1e6) {
+              r.unstable = true; continue;
+            }
             r.pts.push({ x: r.x, y: r.y });
           }
         }
@@ -623,10 +380,11 @@
           r.pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(tx(pt.x), ty(pt.y)) : ctx.lineTo(tx(pt.x), ty(pt.y))));
           ctx.stroke();
           ctx.fillStyle = r.color;
+          if (r.unstable) continue;
           ctx.beginPath(); ctx.arc(tx(r.x), ty(r.y), 5.5, 0, Math.PI * 2); ctx.fill();
         }
         ui.setMetrics(
-          runners.map((r) => ({ label: r.name, value: `(${r.x.toFixed(2)}, ${r.y.toFixed(2)})` }))
+          runners.map((r) => ({ label: r.name, value: r.unstable ? 'Diverged' : `(${r.x.toFixed(2)}, ${r.y.toFixed(2)})` }))
         );
       }
     },
@@ -696,7 +454,7 @@
         if (cid === 'noise') s.noise = Number(val);
         if (cid === 'degree') s.degree = Number(val);
         if (cid === 'samples' || cid === 'noise') {
-          const defs = this.getDefaultPoints(s.samples || 12, s.noise || 0.35);
+          const defs = this.getDefaultPoints(s.samples || 12, s.noise ?? 0.35);
           s.trainPoints = defs.train;
           s.valPoints = defs.val;
         }
@@ -787,9 +545,11 @@
 
         const mseOf = (arr) => arr.length ? arr.reduce((acc, p) => acc + Math.pow(p.y - evalPoly(weights, p.x), 2), 0) / arr.length : 0;
         const trErr = mseOf(train), vaErr = mseOf(val);
-        const regime = s.degree <= 1 ? 'Underfitting' : vaErr > trErr * 3.5 && s.degree >= 6 ? 'Overfitting' : 'Balanced Fit';
+        ui.setRows?.('Validation rows · excluded from fitting',['ID','x','Actual','Predicted','Squared error'],
+          val.map((p,i)=>[i+1,p.x.toFixed(2),p.y.toFixed(2),evalPoly(weights,p.x).toFixed(3),((p.y-evalPoly(weights,p.x))**2).toFixed(4)]));
+        const regime = vaErr > trErr ? 'Validation error higher' : 'Training error at least as high';
         ui.setMetrics([
-          { label: 'Diagnosis', value: regime },
+          { label: 'Comparison', value: regime },
           { label: 'Train MSE (Blue)', value: trErr.toFixed(3) },
           { label: 'Val MSE (Orange)', value: vaErr.toFixed(3) },
           { label: 'Train Samples', value: String(train.length) }
@@ -894,22 +654,18 @@
         const win = typeof s.extrap === 'number' ? s.extrap : 3.8;
         const { tx, ty } = drawAxes(ctx, w, h, -win, win, -4.5, 4.5, c);
 
+        if (!s.points) s.points = this.getDefaultPoints(s.samples || 14);
+        const pts=s.points;
+        if(!pts.length){ui.setMetrics([{label:'Fit',value:'Add data points'}]);return;}
+        const xs=pts.map(p=>p.x), lo=Math.min(...xs), hi=Math.max(...xs);
+        const deg=Math.min(s.degree || 3, new Set(xs).size-1);
+        const weights=solvePoly(pts,deg,1e-6);
+        ui.setRows?.('At x = '+win+' · penalty 0.000001', ['Power','Weight','Contribution'],
+          weights.map((v,k)=>[k,v.toPrecision(5),(v*win**k).toPrecision(5)]));
         // Shade extrapolation zones
         ctx.fillStyle = c.dark ? 'rgba(248,113,113,0.10)' : 'rgba(213,94,0,0.08)';
-        ctx.fillRect(0, 0, Math.max(0, tx(-2.5)), h);
-        ctx.fillRect(Math.min(w, tx(2.5)), 0, Math.max(0, w - tx(2.5)), h);
-
-        // Extrapolation hazard text labels
-        ctx.fillStyle = c.dark ? '#f87171' : '#c2410c';
-        ctx.font = '11px sans-serif';
-        ctx.fillText('Extrapolation Zone', 12, 20);
-        const rightTextX = Math.max(tx(2.5) + 8, w - 120);
-        ctx.fillText('Extrapolation Zone', rightTextX, 20);
-
-        if (!s.points) s.points = this.getDefaultPoints(s.samples || 14);
-        const pts = s.points;
-        const deg = Math.min(s.degree || 3, pts.length - 1);
-        const weights = solvePoly(pts, deg, 1e-6);
+        ctx.fillRect(0, 0, Math.max(0, tx(lo)), h);
+        ctx.fillRect(Math.min(w, tx(hi)), 0, Math.max(0, w - tx(hi)), h);
 
         if (s.basisMode === 'basis') {
           // Draw individual basis components: w_k * x^k
@@ -955,10 +711,10 @@
         const gap = Math.abs(edgePred - trueEdge);
 
         ui.setMetrics([
-          { label: 'Basis Degree', value: `Degree ${deg}` },
-          { label: `Edge Pred (x=${win.toFixed(1)})`, value: Math.abs(edgePred) > 99 ? '±∞ Diverged' : edgePred.toFixed(2) },
+          { label: 'Basis Degree', value: `${deg} fitted / ${s.degree} requested` },
+          { label: `Edge Pred (x=${win.toFixed(1)})`, value: edgePred.toPrecision(5) },
           { label: 'True Value at Edge', value: trueEdge.toFixed(2) },
-          { label: 'Extrapolation Gap', value: Math.abs(edgePred) > 99 ? 'Extreme' : gap.toFixed(2) },
+          { label: 'Extrapolation Gap', value: gap.toPrecision(5) },
           { label: 'Training Points', value: String(pts.length) }
         ]);
       }
@@ -972,7 +728,7 @@
       controls: [
         { id: 'degree', label: 'Model Complexity (Degree)', min: 1, max: 8, step: 1, value: 3 },
         { id: 'resamples', label: 'Bootstrapped Runs (R)', min: 5, max: 40, step: 5, value: 20 },
-        { id: 'noise', label: 'Noise (σ)', min: 0.1, max: 0.8, step: 0.05, value: 0.35 }
+        { id: 'noise', label: 'Noise (σ)', min: 0, max: 0.8, step: 0.05, value: 0.35 }
       ],
       breakIt: {
         label: 'Unregularized Degree 8 (Massive Variance)',
@@ -1011,7 +767,7 @@
         const preds = [];
         const numRuns = s.resamples || 20;
         const deg = s.degree || 3;
-        const noise = s.noise || 0.35;
+        const noise = s.noise ?? 0.35;
 
         for (let r = 0; r < numRuns; r++) {
           const rng = seeded(100 + r * 37);
@@ -1021,7 +777,7 @@
             pts.push({ x, y: Math.sin(x) + (rng() - 0.5) * 2 * noise });
           }
           const weights = solvePoly(pts, deg, 1e-4);
-          const curve = gridX.map((x) => Math.max(-4, Math.min(4, evalPoly(weights, x))));
+          const curve = gridX.map((x) => evalPoly(weights, x));
           preds.push(curve);
           ctx.strokeStyle = c.dark ? 'rgba(96,165,250,0.20)' : 'rgba(0,114,178,0.16)';
           ctx.lineWidth = 1.2;
@@ -1054,12 +810,12 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        const regime = deg <= 1 ? 'High Bias (Underfit)' : (deg >= 6 ? 'High Variance (Overfit)' : 'Optimal Sweet Spot');
+        const regime = variance > bias2 ? 'Variance larger' : bias2 > variance ? 'Bias² larger' : 'Equal components';
         ui.setMetrics([
-          { label: 'Diagnosis', value: regime },
+          { label: 'Comparison', value: regime },
           { label: 'Bias²', value: bias2.toFixed(3) },
           { label: 'Variance', value: variance.toFixed(3) },
-          { label: 'Total Error (Bias²+Var)', value: (bias2 + variance).toFixed(3) },
+          { label: 'Bias² + variance', value: (bias2 + variance).toFixed(3) },
           { label: 'Runs Simulated', value: String(numRuns) }
         ]);
       }
@@ -1123,19 +879,15 @@
         const lam = typeof s.lambda === 'number' ? s.lambda : 4.0;
         const corr = typeof s.corr === 'number' ? s.corr : 0.3;
 
-        // Ridge solution with feature correlation: w = (X^TX + λI)^(-1) X^Ty
-        const scale = 1 / (1 + lam * 0.22);
-        const w1 = olsW1 * scale;
-        const w2 = olsW2 * scale;
-        const rad = Math.hypot(w1, w2);
-        const rot = 0.5 * Math.atan2(2 * corr, 1);
+        const [w1,w2]=regularize(olsW1,olsW2,corr,lam,0);
+        const rad = Math.hypot(w1,w2);
 
         // Loss ellipses around OLS
         for (let k = 1; k <= 6; k++) {
           ctx.strokeStyle = c.dark ? 'rgba(148,163,184,0.28)' : 'rgba(100,116,139,0.28)';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.ellipse(tx(olsW1), ty(olsW2), (k * 0.48 / 7) * w, (k * 0.28 / 7) * h, rot, 0, Math.PI * 2);
+          contour(ctx,tx,ty,olsW1,olsW2,corr,k*0.45);
           ctx.stroke();
         }
 
@@ -1152,7 +904,10 @@
         ctx.lineWidth = 1.2;
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
-        ctx.moveTo(tx(olsW1), ty(olsW2)); ctx.lineTo(tx(0), ty(0));
+        for(let j=0;j<=50;j++) {
+          const [u,v]=regularize(olsW1,olsW2,corr,lam*j/50,0);
+          ctx[j?'lineTo':'moveTo'](tx(u),ty(v));
+        }
         ctx.stroke();
         ctx.setLineDash([]);
 
@@ -1192,7 +947,7 @@
       breakIt: {
         label: 'Pin w₂ exactly to 0 (Sparsity)',
         apply: (s) => {
-          s.lambda = 1.4;
+          s.lambda = 1.4; s.corr = 0;
           delete s.olsX;
           delete s.olsY;
         },
@@ -1238,18 +993,13 @@
         const lam = typeof s.lambda === 'number' ? s.lambda : 1.1;
         const corr = typeof s.corr === 'number' ? s.corr : 0.3;
 
-        // Soft-thresholding operator: S(v, t) = sign(v) * max(0, |v| - t)
-        const soft = (v, t) => Math.sign(v) * Math.max(0, Math.abs(v) - t);
-        const w1 = soft(olsW1, lam);
-        const w2 = soft(olsW2, lam);
-        const l1 = Math.abs(w1) + Math.abs(w2);
-        const rot = 0.5 * Math.atan2(2 * corr, 1);
-
+        const [w1,w2]=regularize(olsW1,olsW2,corr,lam,1);
+        const l1 = Math.abs(w1)+Math.abs(w2);
         for (let k = 1; k <= 6; k++) {
           ctx.strokeStyle = c.dark ? 'rgba(148,163,184,0.28)' : 'rgba(100,116,139,0.28)';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.ellipse(tx(olsW1), ty(olsW2), (k * 0.45 / 7) * w, (k * 0.30 / 7) * h, rot, 0, Math.PI * 2);
+          contour(ctx,tx,ty,olsW1,olsW2,corr,k*0.45);
           ctx.stroke();
         }
 
@@ -1292,7 +1042,8 @@
       pointControls: { label: 'Target & Constraint', resetLabel: 'Reset OLS' },
       controls: [
         { id: 'ratio', label: 'L1 Ratio (α: 0=Ridge, 1=Lasso)', min: 0, max: 1, step: 0.05, value: 0.5 },
-        { id: 'lambda', label: 'Penalty Strength (λ)', min: 0.1, max: 2.5, step: 0.1, value: 1.0 }
+        { id: 'lambda', label: 'Penalty Strength (λ)', min: 0, max: 3, step: 0.1, value: 1.0 },
+        { id: 'corr', label: 'Feature Correlation (ρ)', min: -0.8, max: 0.8, step: 0.1, value: 0.3 }
       ],
       breakIt: {
         label: 'Over-penalize both norms',
@@ -1302,7 +1053,7 @@
           delete s.olsX;
           delete s.olsY;
         },
-        note: 'Strong combined L1+L2 penalty shrinks all informative features to zero.'
+        note: 'Inspect which weights reach zero and which only shrink.'
       },
       findDraggable(s, pt, toPx, mouse) {
         const olsX = typeof s.olsX === 'number' ? s.olsX : 2.2;
@@ -1331,6 +1082,7 @@
       resetPoints(s) {
         delete s.olsX;
         delete s.olsY;
+        s.corr = 0.3;
         s.ratio = 0.5;
         s.lambda = 1.0;
       },
@@ -1344,19 +1096,16 @@
         const ratio = typeof s.ratio === 'number' ? s.ratio : 0.5;
         const lam = typeof s.lambda === 'number' ? s.lambda : 1.0;
 
-        const l1 = lam * ratio;
-        const l2 = lam * (1 - ratio);
-        const soft = (v, t) => Math.sign(v) * Math.max(0, Math.abs(v) - t);
-        const w1 = soft(olsW1, l1) / (1 + l2);
-        const w2 = soft(olsW2, l1) / (1 + l2);
-        const budget = Math.max(0.08, ratio * (Math.abs(w1) + Math.abs(w2)) + (1 - ratio) * (w1 * w1 + w2 * w2));
+        const corr = s.corr ?? 0.3;
+        const [w1,w2]=regularize(olsW1,olsW2,corr,lam,ratio);
+        const budget = ratio*(Math.abs(w1)+Math.abs(w2))+(1-ratio)*(w1*w1+w2*w2)/2;
 
         // Draw loss ellipses around OLS
         for (let k = 1; k <= 6; k++) {
           ctx.strokeStyle = c.dark ? 'rgba(148,163,184,0.28)' : 'rgba(100,116,139,0.28)';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.ellipse(tx(olsW1), ty(olsW2), (k * 0.46 / 7) * w, (k * 0.28 / 7) * h, -0.35, 0, Math.PI * 2);
+          contour(ctx,tx,ty,olsW1,olsW2,corr,k*0.45);
           ctx.stroke();
         }
 
@@ -1369,7 +1118,7 @@
           const ang = (i / 120) * Math.PI * 2;
           const ca = Math.cos(ang), sa = Math.sin(ang);
           // Solve (1 - ratio)*r^2 + ratio*(|ca|+|sa|)*r - budget = 0
-          const A = 1 - ratio;
+          const A = (1 - ratio)/2;
           const B = ratio * (Math.abs(ca) + Math.abs(sa));
           const r = A < 1e-4 ? budget / B : (-B + Math.sqrt(B * B + 4 * A * budget)) / (2 * A);
           const px = tx(r * ca), py = ty(r * sa);
@@ -1395,12 +1144,13 @@
           { label: 'Elastic w₁', value: w1 === 0 ? '0.00 (Pruned)' : w1.toFixed(2) },
           { label: 'Elastic w₂', value: w2 === 0 ? '0.00 (Pruned)' : w2.toFixed(2) },
           { label: 'Active Features', value: `${activeCount}/2 non-zero` },
-          { label: 'Behavior', value: ratio > 0.7 ? 'Lasso-like (Sparse)' : (ratio < 0.3 ? 'Ridge-like (Grouping)' : 'Balanced Hybrid') }
+          {label:'L1 contribution',value:(lam*ratio*(Math.abs(w1)+Math.abs(w2))).toFixed(4)},
+          {label:'L2 contribution',value:(lam*(1-ratio)*(w1*w1+w2*w2)/2).toFixed(4)}
         ]);
       }
     }
   };
 
   window.MLLabsRegistry = Object.assign(window.MLLabsRegistry || {}, LABS);
-  window.MLLabUtils = { seeded, themeColors, setupCanvas, drawAxes };
+  window.MLLabUtils = { seeded, themeColors, setupCanvas, drawAxes, regularize };
 })();

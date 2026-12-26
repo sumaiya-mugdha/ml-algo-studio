@@ -26,7 +26,8 @@
     let w1 = 0.4, w2 = -0.4, b = 0;
     const lr = 0.22;
     const n = heroPoints.length || 1;
-    for (let iter = 0; iter < 80; iter++) {
+    const steps = 80;
+    for (let iter = 0; iter < steps; iter++) {
       let g1 = 0, g2 = 0, gb = 0;
       for (let i = 0; i < heroPoints.length; i++) {
         const p = heroPoints[i];
@@ -97,7 +98,8 @@
     const borderStroke = isDark ? '#0f131a' : '#ffffff';
     for (const p of heroPoints) {
       ctx.beginPath();
-      ctx.arc(toPx(p.x), toPy(p.y), 5.2, 0, Math.PI * 2);
+      if (p.c === 0) ctx.arc(toPx(p.x), toPy(p.y), 5.2, 0, Math.PI * 2);
+      else ctx.rect(toPx(p.x)-4.7, toPy(p.y)-4.7, 9.4, 9.4);
       ctx.fillStyle = p.c === 0 ? '#0072b2' : '#e69f00';
       ctx.fill();
       ctx.strokeStyle = borderStroke;
@@ -109,7 +111,7 @@
     if (accEl && heroPoints.length > 0) {
       let ok = 0;
       for (const p of heroPoints) if ((heroW.w1 * p.x + heroW.w2 * p.y + heroW.b >= 0 ? 1 : 0) === p.c) ok++;
-      accEl.textContent = `${Math.round((ok / heroPoints.length) * 100)}% accuracy · ${heroPoints.length} pts`;
+      accEl.textContent = `${Math.round((ok / heroPoints.length) * 100)}% training accuracy · ${heroPoints.length} pts`;
     }
   }
 
@@ -147,7 +149,7 @@
 
     const pathStrip = window.MLCatalog.LEARNING_PATH.map(
       (stage) => `
-        <a href="#path" class="path-teaser-step" data-nav-view="path">
+        <a href="#path" class="path-teaser-step" data-stage="${stage.num}" aria-haspopup="dialog">
           <span class="path-step-num" style="border-color:${stage.colorToken};color:${stage.colorToken};">${stage.num}</span>
           <div>
             <div class="path-step-name">${escapeHtml(stage.name)}</div>
@@ -160,7 +162,7 @@
     root.innerHTML = `
       <div class="home-hero">
         <div class="home-hero-copy">
-          <h1 class="home-headline">Machine learning, <span>made visual.</span></h1>
+          <h1 class="home-headline">Visualize. Experiment. <span>Understand.</span></h1>
           <p class="home-lead">
             Explore ${all.length} interactive algorithms directly in your browser. Drag points, tune parameters, compare models side-by-side, and break them on purpose.
           </p>
@@ -174,11 +176,11 @@
         <div class="home-hero-visual">
           <div class="hero-canvas-card portal-card">
             <div class="hero-canvas-bar">
-              <span class="hero-canvas-title">Click to add points</span>
-              <span class="coord-readout" id="heroAccBadge">100% accuracy</span>
+              <span class="hero-canvas-title">Click to add a point</span>
+              <span class="coord-readout" id="heroAccBadge">Training accuracy</span>
             </div>
             <div class="hero-canvas-wrap">
-              <canvas id="heroCanvas" tabindex="0" aria-label="Interactive 2D linear classifier canvas. Click to add points."></canvas>
+              <canvas id="heroCanvas" tabindex="0" aria-label="Interactive 2D linear classifier canvas. Click to add a point."></canvas>
             </div>
             <div class="hero-canvas-controls">
               <div class="hero-class-toggle" role="group" aria-label="Point class">
@@ -212,8 +214,34 @@
       </section>
     `;
 
+    const topics = document.createElement('dialog');
+    topics.className = 'stage-dialog';
+    topics.setAttribute('aria-labelledby','stageTitle');
+    root.append(topics);
+    topics.onclick = e => { if (e.target === topics) topics.close(); };
+    root.querySelectorAll('[data-stage]').forEach(card => {
+      card.onclick = e => {
+        e.preventDefault();
+        const stage = window.MLCatalog.LEARNING_PATH.find(item => String(item.num) === card.dataset.stage);
+        topics.innerHTML = `<section>
+          <form method="dialog"><button class="btn" aria-label="Close topics">×</button></form>
+          <h2 id="stageTitle">${escapeHtml(stage.name)}</h2>
+          ${stage.items.map(id => {
+            const item = window.MLCatalog.getById(id);
+            return `<button class="path-item-btn" data-topic="${id}">${escapeHtml(item.title)} <small>${escapeHtml(item.difficulty)} →</small></button>`;
+          }).join('')}
+        </section>`;
+        topics.querySelectorAll('[data-topic]').forEach(btn => btn.onclick = () => {
+          topics.close();
+          window.MLPortal.openAlgorithm(btn.dataset.topic);
+        });
+        topics.onclose = () => { if (!root.closest('.hidden')) card.focus({preventScroll:true}); };
+        topics.showModal();
+      };
+    });
+
     const openStudioBtn = document.getElementById('heroOpenStudioBtn');
-    if (openStudioBtn) openStudioBtn.addEventListener('click', () => window.MLPortal.openStudio('neural_net'));
+    if (openStudioBtn) openStudioBtn.addEventListener('click', () => window.MLPortal.openStudio());
     const browseBtn = document.getElementById('heroBrowseBtn');
     if (browseBtn) browseBtn.addEventListener('click', () => window.MLPortal.setView('visualizations'));
     const pathBtn = document.getElementById('heroPathBtn');
@@ -229,11 +257,17 @@
     const classABtn = document.getElementById('heroClassABtn');
     const classBBtn = document.getElementById('heroClassBBtn');
     const resetBtn = document.getElementById('heroResetBtn');
-    if (classABtn && classBBtn) {
-      classABtn.addEventListener('click', () => { heroClass = 0; classABtn.classList.add('active'); classBBtn.classList.remove('active'); });
-      classBBtn.addEventListener('click', () => { heroClass = 1; classBBtn.classList.add('active'); classABtn.classList.remove('active'); });
+    function selectClass(label) {
+      heroClass = label;
+      [classABtn, classBBtn].forEach((btn,i) => {
+        btn.setAttribute('aria-pressed', String(label === i));
+        btn.classList.toggle('active',label === i);
+      });
     }
-    if (resetBtn) resetBtn.addEventListener('click', () => { seedHeroPoints(); drawHeroCanvas(); });
+    classABtn.onclick = () => selectClass(0);
+    classBBtn.onclick = () => selectClass(1);
+    selectClass(0);
+    resetBtn.onclick = () => { selectClass(0); seedHeroPoints(); drawHeroCanvas(); };
 
     heroCanvasEl = document.getElementById('heroCanvas');
     if (heroCanvasEl) {
