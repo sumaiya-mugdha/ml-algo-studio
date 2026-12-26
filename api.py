@@ -18,7 +18,7 @@ from sklearn.tree import DecisionTreeClassifier
 import lessons
 from training import router as training_router
 
-app = FastAPI(title="ML Algo Studio", version="1.9.0")
+app = FastAPI(title="ML Algo Studio", version="1.10.0")
 app.include_router(training_router)
 root = Path(__file__).parent
 for folder in ("js", "css"):

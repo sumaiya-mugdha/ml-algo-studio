@@ -121,6 +121,7 @@
     </div>
 
     <main class="workspace">
+      <section class="stage" aria-label="Algorithm visualization">
         <div class="intuition-bar">
           <div class="intuition-head">
             <h1 class="algo-heading" id="algoTitle">Neural Network (MLP)</h1>
@@ -129,7 +130,6 @@
           <p class="algo-intuition" id="algoIntuition"></p>
         </div>
 
-      <section class="stage" aria-label="Algorithm visualization">
         <div class="break-banner hidden" id="breakItBanner" role="alert"></div>
 
         <div class="toolbar" id="toolbar" role="toolbar" aria-label="Canvas and training controls"></div>
@@ -161,10 +161,26 @@
           <span class="coord-readout" id="coordReadout">x: 0.00, y: 0.00</span>
         </div>
 
-        <div class="narration-bar" id="stepNarration" role="status" aria-live="polite"></div>
+        <div class="summary-row">
+          <div class="prediction-panel">
+            <div class="narration-bar" id="stepNarration" role="status" aria-live="polite"></div>
+            <div class="probe-banner hidden" id="probeBanner" role="status" aria-live="polite"></div>
+          </div>
+          <div class="metrics-grid" id="metricsGrid"></div>
+        </div>
+        <div class="curve-card" id="curveCard">
+          <div class="card-header-row">
+            <h2 class="section-label" id="curveTitle">Dynamic Analysis</h2>
+            <span class="curve-legend" id="curveLegend"></span>
+          </div>
+          <div class="curve-stage" id="curveStage"></div>
+          <div class="curve-hint" id="curveHint"></div>
+        </div>
 
-        <div class="probe-banner hidden" id="probeBanner" role="status" aria-live="polite"></div>
-
+        <div class="notice-card">
+          <div class="notice-title">What to notice</div>
+          <p class="notice-body" id="whatToNotice"></p>
+        </div>
       </section>
 
       <aside class="controls-rail" aria-label="Data, model, and break-it controls">
@@ -228,23 +244,8 @@
           </div>
         </details>
       </aside>
+      <section class="live-results" id="studioResults" aria-label="Live Python calculations"></section>
       <section class="studio-details" aria-label="Model diagnostics">
-        <div class="metrics-grid" id="metricsGrid"></div>
-
-        <div class="curve-card" id="curveCard">
-          <div class="card-header-row">
-            <h2 class="section-label" id="curveTitle">Dynamic Analysis</h2>
-            <span class="curve-legend" id="curveLegend"></span>
-          </div>
-          <div class="curve-stage" id="curveStage"></div>
-          <div class="curve-hint" id="curveHint"></div>
-        </div>
-
-        <div class="notice-card">
-          <div class="notice-title">What to notice</div>
-          <p class="notice-body" id="whatToNotice"></p>
-        </div>
-
         <div class="internals-card hidden" id="internalsCard">
           <div class="card-header-row">
             <h2 class="section-label" id="internalsTitle">Model Internals</h2>
@@ -255,7 +256,6 @@
       </section>
     </main>
 
-    <section class="live-results" id="studioResults" aria-label="Live Python calculations"></section>
     <section class="education-section" id="educationSection" aria-label="Algorithm Theory &amp; Reference Guide"></section>
     <div class="studio-path-nav hidden" id="studioPathNav" aria-label="Prerequisites and next algorithms"></div>
   </div>

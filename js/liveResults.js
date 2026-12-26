@@ -1,6 +1,24 @@
 // One request represents one complete experiment. Never display mixed revisions.
 (function () {
   const pending = new WeakMap();
+  // Measure real cell widths after layout. Expand once per lesson to avoid
+  // alternating between layouts during playback or when a scrollbar appears.
+  const tableSize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(entries=>{
+    for(const {target} of entries){
+      const host=target.closest('.live-results');
+      if(!host || host.wideTable!=null || !matchMedia('(min-width:961px)').matches)continue;
+      const area=target.parentElement;
+      if(area.clientWidth && target.offsetWidth>area.clientWidth+1){
+        // Defer geometry changes until the observer has finished its delivery.
+        requestAnimationFrame(()=>{
+          if(!target.isConnected || host.wideTable!=null || !area.clientWidth ||
+             !matchMedia('(min-width:961px)').matches || target.offsetWidth<=area.clientWidth+1)return;
+          host.wideTable=true;
+          host.placeTable?.();
+        });
+      }
+    }
+  });
   const format = n => typeof n !== 'number' ? String(n ?? '—') :
     n !== 0 && (Math.abs(n)<.0001 || Math.abs(n)>=1e5) ? n.toExponential(3) : String(+n.toFixed(5));
   const esc = value => format(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -37,10 +55,32 @@
     if(!host.querySelector('tbody') || signature!==host.signature){
       const html=rows.map((row,i)=>'<tr data-index="'+i+'"><td><button type="button" aria-label="Select row '+(i+1)+'">'+(i+1)+'</button></td>'+
         row.map(()=>'<td></td>').join('')+'</tr>').join('');
-      Playback.patch(host,'<div class="live-heading"><h2>Explore the numbers</h2><span></span></div>'+
-        '<p></p><div class="live-plots"></div><p class="live-selected"></p>'+
-        '<div class="xl-scroll" tabindex="0"><table><thead><tr><th>Row</th>'+
-        columns.map(c=>'<th>'+name(c)+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div>');
+      const split=host.parentElement?.matches('.workspace,.lab-grid');
+      const compact={Row:'#',label:'True',prediction:'Pred',mean_depth:'Depth',agreement:'Vote',error:'Err'};
+      const heading=c=>split && Object.hasOwn(compact,c)
+        ? '<th><span class="long-label">'+name(c)+'</span><abbr title="'+name(c)+'">'+compact[c]+'</abbr></th>'
+        : '<th>'+name(c)+'</th>';
+      const toggle=split?'<button class="btn btn-sm table-size" type="button"></button>':'';
+      Playback.patch(host,'<div class="linked-charts"><div class="live-heading"><h2>Explore the numbers</h2><span></span></div>'+
+        '<p></p><div class="live-plots"></div></div><div class="linked-data">'+toggle+'<p class="live-selected"></p>'+
+        '<div class="xl-scroll" tabindex="0"><table><thead><tr>'+
+        ['Row',...columns].map(heading).join('')+'</tr></thead><tbody>'+html+'</tbody></table></div></div>');
+      if(split){
+        const panel=host.querySelector('.linked-data');
+        const button=panel.querySelector('.table-size');
+        host.placeTable=()=>{
+          const wide=host.wideTable===true;
+          panel.classList.toggle('wide-table',wide);
+          button.textContent=wide?'Move to sidebar':'Full width';
+        };
+        button.onclick=()=>{
+          host.wideTable=!panel.classList.contains('wide-table');
+          host.placeTable();
+          button.scrollIntoView({block:'nearest'});
+        };
+        host.placeTable();
+        tableSize?.observe(panel.querySelector('table'));
+      }
       host.signature=signature;
     }
     const area=host.querySelector('.xl-scroll');
@@ -95,6 +135,8 @@
     pending.set(host,request);
     if(host.dataset.lesson!==topic) {
       host.dataset.lesson=topic;
+      host.wideTable=null;
+      host.placeTable=null;
       host.selected=0;
       host.textContent='';
     }

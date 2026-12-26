@@ -156,18 +156,18 @@
           <strong>${escapeHtml(meta.title)}</strong>
         </div>
 
-        <div class="lab-head">
-          <div>
-            <div class="viz-card-cat" style="color:${meta.colorToken};margin-bottom:4px;">${escapeHtml(meta.category)} &middot; ${escapeHtml(meta.difficulty)}</div>
-            <h1 class="page-title">${escapeHtml(meta.title)}</h1>
-            <p class="page-sub">${escapeHtml(meta.hook || meta.description)}</p>
-          </div>
-        </div>
-
-        <div class="break-banner hidden" id="labBreakBanner" role="alert" style="margin-bottom:14px;"></div>
-
         <div class="lab-grid">
           <div class="lab-stage-col">
+            <div class="lab-head">
+              <div>
+                <div class="viz-card-cat" style="color:${meta.colorToken};margin-bottom:4px;">${escapeHtml(meta.category)} &middot; ${escapeHtml(meta.difficulty)}</div>
+                <h1 class="page-title">${escapeHtml(meta.title)}</h1>
+                <p class="page-sub">${escapeHtml(meta.hook || meta.description)}</p>
+              </div>
+            </div>
+
+            <div class="break-banner hidden" id="labBreakBanner" role="alert" style="margin-bottom:14px;"></div>
+
             <div class="canvas-card lab-canvas-card">
               <div class="lab-canvas-wrap">
                 <canvas id="labCanvas" aria-label="${escapeHtml(meta.title)} interactive canvas"></canvas>
@@ -177,8 +177,7 @@
                 <span class="coord-readout" id="labCoordReadout">x: 0.00, y: 0.00</span>
               </div>
             </div>
-
-
+            <div class="metrics-grid" id="labMetrics"></div>
           </div>
 
           <aside class="lab-controls-col">
@@ -226,10 +225,9 @@
               </div>
             </div>
           </aside>
-            <div class="metrics-grid" id="labMetrics"></div>
+          <section class="live-results" id="labResults" aria-label="Live Python calculations"></section>
         </div>
 
-        <section class="live-results" id="labResults" aria-label="Live Python calculations"></section>
         <div id="labLiveRows"></div>
         <section class="education-section" id="labEducationSection" aria-label="Algorithm Theory &amp; Reference Guide" style="margin-top:32px;"></section>
         <div class="studio-path-nav" style="padding:0;margin-top:24px;">

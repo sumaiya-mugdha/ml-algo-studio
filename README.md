@@ -11,6 +11,10 @@ python -m uvicorn api:app --host 127.0.0.1 --port 8000
 
 Open [Studio](http://127.0.0.1:8000/#studio) and choose a topic. Select a row or a dot to follow it across both plots. All 28 lessons offer **From Scratch**, **Vectorized (NumPy)**, **Scikit-learn** and **Playground** tabs.
 
+### Reading the charts
+
+On desktop, the Studio and standard labs place linked plots under the main visualization. A results table that fits appears below the controls. Use **Full width** or **Move to sidebar** to override the automatic placement for the current lesson. On narrow screens the panels stack and wide tables scroll inside their own frame. Loss Functions and Gradient Descent keep their dedicated charts and step or observation tables.
+
 ### Playground
 
 1. Open **Playground** to snapshot the lesson inputs. The entire Python program is editable. For some lessons this includes a fitted model, such as a set of tree nodes. To work on training instead, choose a reference implementation under **Edit example**.

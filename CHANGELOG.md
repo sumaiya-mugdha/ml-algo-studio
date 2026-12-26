@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0
+
+- Restored the 1440px desktop frame and original Studio canvas proportions. Wide screens place predictions and metrics side by side when space allows.
+- Linked plots align with the main visualization. Results tables use the sidebar when they fit and expand below the plots when they need more room. The width control preserves the selected row.
+- Kept model internals and learning cards full width. Added 60px before theory on desktop and 36px on mobile.
+- Raised the default Playground height to 720px on tall displays. Shorter screens use a height relative to the viewport.
+
 ## 1.9.0
 
 - Added four code tabs, a resizable CodeMirror 6 editor and numerical comparison with FastAPI across 28 lessons.
