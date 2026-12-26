@@ -8,7 +8,7 @@
     if(typeof v!=='object')return JSON.stringify(v);
     const list=Array.isArray(v);
     const entries=Object.entries(v).map(([k,x])=>(list?'':JSON.stringify(k)+': ')+literal(x,level+1));
-    const multiline=level<4 && entries.join(', ').length>72;
+    const multiline=(level<2 || list && typeof v[0]==='object') && entries.join(', ').length>72;
     const line=multiline?'\n'+'    '.repeat(level):'';
     const indent=multiline?line+'    ':'';
     return (list?'[':'{')+indent+entries.join(multiline?','+indent:', ')+line+(list?']':'}');
@@ -53,7 +53,7 @@
         'print("Weights and intercept", model["w1"], model["w2"], model["b"])'
       ]
     };
-    return [inputs(payload),'',src.source,'',
+    return [src.source,'',inputs(payload),'',
       'x, y = np.asarray(case["points"], dtype=float).reshape(-1, 2).T',
       'params, model = case["params"], case["model"]',...(fit[topic]||[]),
       '# Keep result to plot your calculation. Print anything else below.',
@@ -80,106 +80,133 @@
     return r;
   }
 
+  // Compare against the frozen inputs, never the current animation frame.
+  function compare(topic, actual, expected){
+    if(actual.rows.length!==expected.rows.length)
+      return 'Expected '+expected.rows.length+' rows, received '+actual.rows.length+'. Check the input block.';
+    const close=(a,b)=>a===b || (Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-6+1e-5*Math.abs(b));
+    const failures=[];
+    expected.columns.forEach((name,j)=>{
+      const index=actual.columns.indexOf(name);
+      if(index<0){failures.push('Missing column '+name);return;}
+      const axis=topic==='pca' && ['pc1','pc2'].includes(name);
+      const flip=axis&&expected.rows.every((row,i)=>{
+        const value=actual.rows[i][index];
+        return Number.isFinite(value)&&close(-value,row[j]);
+      });
+      const cluster=name==='cluster' && ['kmeans','dbscan'].includes(topic);
+      const forward=new Map(), reverse=new Map();
+      let count=0, first;
+      expected.rows.forEach((row,i)=>{
+        const a=actual.rows[i][index],b=row[j];
+        let ok=flip||close(a,b);
+        if(cluster){
+          ok=Number.isSafeInteger(a)&&a>=-1&&(a===-1)===(b===-1)&&
+            (!forward.has(a)||forward.get(a)===b)&&(!reverse.has(b)||reverse.get(b)===a);
+          if(ok){forward.set(a,b);reverse.set(b,a);}
+        }
+        if(!ok){
+          count++;
+          first??='row '+(i+1)+' · yours '+JSON.stringify(a)+' · reference '+JSON.stringify(b);
+        }
+      });
+      if(count)failures.push(name+' · '+count+' differences · '+first);
+    });
+    return failures.length ? 'Check '+failures.length+' columns against the loaded experiment\n'+failures.join('\n') :
+      'Matched '+expected.columns.length+' columns across '+expected.rows.length+' rows for this experiment.';
+  }
+
   const template='<div class="pg-bar">'+
-    '<label>Run in <select data-pg="mode"><option value="browser">Browser · Pyodide</option><option value="server">Server · isolated</option></select></label>'+
-    '<input hidden data-pg="key" type="password" autocomplete="off" placeholder="Host run key" aria-label="Host run key">'+
     '<button class="btn btn-primary" data-pg="run">Run</button><button class="btn" data-pg="stop" disabled>Stop</button>'+
+    '<button class="btn" data-pg="verify" disabled>Verify My Code</button>'+
     '<button class="btn" data-pg="expand">Expand</button></div>'+
-    '<p data-pg="info"></p><div class="pg-bar pg-tools">'+
-    '<select data-pg="example" aria-label="Load reference code"><option value="">Edit example…</option><option value="snippet">From scratch</option><option value="numpy">NumPy</option></select><button class="btn" data-pg="load">Load Current Experiment</button><button class="btn" data-pg="reset">Reset code</button>'+
+    '<div class="pg-check" role="status"></div><p data-pg="info"></p><div class="pg-bar pg-tools">'+
+    '<select data-pg="example" aria-label="Load reference code"><option value="">Edit example…</option><option value="snippet">From Scratch</option><option value="numpy">Vectorized (NumPy)</option><option value="sklearn">Scikit-learn</option></select><button class="btn" data-pg="load">Load Current Experiment</button><button class="btn" data-pg="reset">Reset code</button>'+
     '<button class="btn" data-pg="copy">Copy</button><button class="btn" data-pg="save">Download .py</button></div>'+
-    '<div class="pg-code"><div class="pg-lines" aria-hidden="true"></div><pre aria-hidden="true"></pre>'+
-    '<textarea spellcheck="false" wrap="off" autocorrect="off" autocapitalize="off" aria-label="Python editor"></textarea></div>'+
+    '<div class="pg-code"></div>'+
     '<div class="pg-bar pg-status"><strong>Console</strong><span role="status"></span>'+
     '<button class="btn" data-pg="apply" disabled>Apply Results to Visualization</button></div>'+
     '<pre class="pg-output" tabindex="0"></pre><section class="live-results" aria-label="Playground visualization"></section>';
 
-  function editor(root,remember){
-    const area=root.querySelector('textarea'), pre=root.querySelector('.pg-code pre'), lines=root.querySelector('.pg-lines');
-    function scroll(){lines.scrollTop=pre.scrollTop=area.scrollTop;pre.scrollLeft=area.scrollLeft;}
-    function paint(){
-      const text=area.value;
-      const count=text.split('\n').length;
-      if(lines.dataset.count!==String(count)){
-        lines.textContent=Array.from({length:count},(_,i)=>i+1).join('\n');
-        lines.dataset.count=String(count);
-      }
-      const grammar=window.Prism?.languages?.python;
-      if(grammar && text.length<40000)pre.innerHTML=Prism.highlight(text+'\n',grammar,'python');
-      else pre.textContent=text+'\n';
-      scroll();
-    }
-    area.oninput=()=>{paint();remember(area.value);};
-    area.onscroll=scroll;
-    area.onkeydown=e=>{
-      if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){e.preventDefault();root.querySelector('[data-pg=run]').click();return;}
-      if(e.key!=='Enter'&&e.key!=='Tab')return;
-      if(e.key==='Tab' && (e.shiftKey||e.ctrlKey))return;
-      e.preventDefault();
-      const line=area.value.slice(0,area.selectionStart).split('\n').at(-1);
-      const insert=e.key==='Tab'?'    ':'\n'+line.match(/^\s*/)[0]+(line.trimEnd().endsWith(':')?'    ':'');
-      if(!document.execCommand('insertText',false,insert)){
-        area.setRangeText(insert,area.selectionStart,area.selectionEnd,'end');
-        area.oninput();
-      }
-    };
-    return {area,set(text){area.value=text;area.scrollTop=area.scrollLeft=0;paint();remember(text);}};
-  }
-
   function mount(root,topic,data,host){
     root.innerHTML=template;
-    const $=name=>root.querySelector('[data-pg="'+name+'"]');
-    const output=root.querySelector('.pg-output'), status=root.querySelector('[role=status]');
+    const controls=new Map([...root.querySelectorAll('[data-pg]')].map(el=>[el.dataset.pg,el]));
+    const $=name=>controls.get(name);
+    const editorBox=root.querySelector('.pg-code');
+    const output=root.querySelector('.pg-output'), status=root.querySelector('.pg-status [role=status]');
     const chart=root.querySelector('.live-results');
-    let controller, result, initial, dirty=false;
-    const edit=editor(root,text=>{
-      drafts.set(topic,{text,initial});
-      $('load').disabled=!text.includes(beginning)||!text.includes(end);
+    const feedback=root.querySelector('.pg-check');
+    let controller, result, initial, dirty=false, snapshot, revision=0;
+    function remember(text){
+      revision++;
+      drafts.set(topic,{text,initial,snapshot});
+      $('load').disabled=!!controller||!text.includes(beginning)||!text.includes(end);
       dirty=text!==initial;
-      $('apply').disabled=true;
+      $('apply').disabled=$('verify').disabled=true;
+      feedback.textContent='';
       if(result){
+        result=null;
         chart.replaceChildren();
         status.textContent='Edited · run to refresh';
       }
-    });
-    function reset(text){initial=text;edit.set(text);}
-    function mode(){
-      const server=$('mode').value==='server';
-      $('key').hidden=!server;
-      if(!server)$('key').value='';
-      $('info').textContent=server?'Only Run sends code and embedded data to the host. Requires a configured sandbox and run key.':
-        'Python loads on first Run. Edits stay in this tab. Ctrl + Enter runs your code. Shift + Tab leaves the editor.';
     }
-    $('mode').onchange=mode;mode();
+    const edit=window.createPythonEditor(editorBox,remember,()=>$('run').click());
+    function reset(text){initial=text; edit.set(text); remember(text);}
+    $('info').textContent='Pyodide runs in your browser · Ctrl / ⌘ + Enter to run · Esc then Tab to leave the editor. Verify compares result with FastAPI for the loaded inputs. Use Load Current Experiment to sync changes.';
+    $('verify').onclick=async()=>{
+      if(!result||!snapshot||$('verify').disabled)return;
+      const current=revision, table=result;
+      $('verify').disabled=true;
+      feedback.textContent='Checking against FastAPI…';
+      feedback.scrollIntoView({block:'nearest'});
+      try{
+        const response=await fetch('/lessons/'+topic,{
+          method:'POST',headers:{'Content-Type':'application/json'},body:snapshot,
+          signal:AbortSignal.timeout(20000)
+        });
+        if(!response.ok)throw Error();
+        const expected=await response.json();
+        if(current===revision)feedback.textContent=compare(topic,table,expected);
+      }catch{
+        if(current===revision)feedback.textContent='Could not verify. Check FastAPI and the original input data, then retry.';
+      }finally{
+        if(current===revision)$('verify').disabled=false;
+      }
+    };
     $('expand').onclick=()=>{
       $('expand').textContent=root.classList.toggle('pg-wide')?'Collapse':'Expand';
-      edit.area.focus();
+      edit.focus();
     };
     root.onkeydown=e=>{if(e.key==='Escape'&&root.classList.contains('pg-wide'))$('expand').click();};
     $('reset').onclick=()=>{
       if(!dirty||confirm('Discard edits and restore the starting code?'))reset(initial);
     };
     $('copy').onclick=async()=>{
-      try{await navigator.clipboard.writeText(edit.area.value);status.textContent='Copied';}
-      catch{edit.area.select();status.textContent='Press Ctrl + C to copy';}
+      try{await navigator.clipboard.writeText(edit.value);status.textContent='Copied';}
+      catch{edit.select();status.textContent='Press Ctrl + C to copy';}
     };
     $('save').onclick=()=>{
       const a=document.createElement('a');
-      a.href=URL.createObjectURL(new Blob([edit.area.value],{type:'text/plain'}));
+      a.href=URL.createObjectURL(new Blob([edit.value],{type:'text/plain'}));
       a.download=topic+'.py';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     };
     $('example').onchange=e=>{
-      const version=e.target.value;
+      root.loadExample(e.target.value);
       e.target.value='';
+    };
+    root.loadExample=version=>{
+      if($('example').disabled)return;
       if(!version || (dirty&&!confirm('Replace your edits with this example?')))return;
-      edit.set(data.code[version]);
+      edit.set(window.lessonExample(topic,data.code,version));
       status.textContent='Example · Reset code restores the experiment';
     };
     $('load').onclick=()=>{
-      const text=edit.area.value,a=text.indexOf(beginning),b=text.indexOf(end,a);
+      const text=edit.value,a=text.indexOf(beginning),b=text.indexOf(end,a);
       if(!host?.payload || host.dataset.lesson!==topic){status.textContent='Open a valid experiment first.';return;}
       if(a<0||b<a){status.textContent='Restore the input markers or reset the code to load data.';return;}
       if(!confirm('Replace only the marked input block with the current experiment?'))return;
+      snapshot=host.payload;
+      initial=initial.slice(0,initial.indexOf(beginning))+inputs(snapshot)+initial.slice(initial.indexOf(end)+end.length);
       edit.set(text.slice(0,a)+inputs(host.payload)+text.slice(b+end.length));
       status.textContent='Inputs updated · press Run';
     };
@@ -191,18 +218,17 @@
     $('stop').onclick=()=>controller?.abort();
     $('run').onclick=async()=>{
       if(controller)return;
-      const code=edit.area.value, server=$('mode').value==='server';
-      if(server&&!$('key').value){status.textContent='Enter the host run key first.';return;}
+      const code=edit.value, runRevision=++revision;
+      feedback.textContent='';
       controller=new AbortController();
-      for(const key of ['run','apply','mode','load','reset','example'])$(key).disabled=true;
+      for(const key of ['run','apply','verify','load','reset','example'])$(key).disabled=true;
       $('stop').disabled=false;
-      status.textContent=server?'Starting isolated run…':'Loading Python and packages…';
+      status.textContent='Loading Python and packages…';
       result=null;
       output.textContent='';chart.replaceChildren();
       let start=performance.now();
       try{
-        const response=server?await PythonRunner.server(code,$('key').value,controller.signal):
-          await PythonRunner.browser(code,controller.signal,()=>{start=performance.now();status.textContent='Running…';});
+        const response=await PythonRunner.browser(code,controller.signal,()=>{start=performance.now();status.textContent='Running…';});
         if(controller.signal.aborted)throw Error('Stopped.');
         status.textContent=(response.ok?'Completed':'Error')+' · '+Math.round(performance.now()-start)+' ms';
         output.textContent=String(response.output||'').slice(0,100000)||'No console output.';
@@ -210,39 +236,56 @@
           try{result=parseTable(response.data);}
           catch(error){output.textContent+='\n'+error.message;}
         }else if(response.ok)output.textContent+='\nNo plot returned. Assign a compatible table to result to enable Apply.';
-        $('apply').disabled=!result||edit.area.value!==code;
-        if(edit.area.value!==code)status.textContent='Edited during run · rerun to apply';
+        $('apply').disabled=!result||revision!==runRevision;
+        $('verify').disabled=$('apply').disabled||!snapshot;
+        if(revision!==runRevision)status.textContent='Edited during run · rerun to apply';
+        else if(!response.ok)output.scrollIntoView({block:'nearest'});
       }catch(error){
         status.textContent=controller.signal.aborted?'Stopped':'Run failed';
         output.textContent=controller.signal.aborted?'Execution cancelled.':error.message;
       }finally{
         controller=null;
-        for(const key of ['run','mode','load','reset','example'])$(key).disabled=false;
+        for(const key of ['run','load','reset','example'])$(key).disabled=false;
         $('stop').disabled=true;
-        $('load').disabled=!edit.area.value.includes(beginning)||!edit.area.value.includes(end);
+        $('load').disabled=!edit.value.includes(beginning)||!edit.value.includes(end);
       }
     };
     const saved=drafts.get(topic);
+    let ready=Promise.resolve();
     if(saved){
-      initial=saved.initial;edit.set(saved.text);
+      snapshot=saved.snapshot; initial=saved.initial;edit.set(saved.text);remember(saved.text);status.textContent="Draft restored";
     }else{
-      edit.area.readOnly=true;
+      editorBox.inert=true;
       $('run').disabled=$('load').disabled=$('reset').disabled=$('example').disabled=true;
       status.textContent='Loading lesson…';
-      fetch('/lessons/'+topic+'/source').then(r=>{if(!r.ok)throw Error();return r.json();}).then(source=>{
-        if(!root.isConnected)return;
+      ready=fetch('/lessons/'+topic+'/source').then(r=>{if(!r.ok)throw Error();return r.json();}).then(source=>{
+        if(!editorBox.isConnected)return;
         if(!host?.payload || host.dataset.lesson!==topic)throw Error();
-        reset(program(topic,source,host.payload));status.textContent='Ready';
+        snapshot=host.payload;reset(program(topic,source,snapshot));status.textContent='Ready';
       }).catch(()=>{
-        if(!root.isConnected)return;
-        reset(data.code.numpy||data.code.snippet);
+        if(!editorBox.isConnected)return;
+        reset(window.lessonExample(topic,data.code,'numpy'));
         status.textContent='Example mode · start FastAPI for current inputs';
       }).finally(()=>{
-        edit.area.readOnly=false;
-        $('run').disabled=$('load').disabled=$('reset').disabled=$('example').disabled=false;
+        editorBox.inert=false;
+        $('load').disabled=!snapshot;
+        $('run').disabled=$('reset').disabled=$('example').disabled=false;
       });
     }
-    root.dispose=()=>{controller?.abort();$('key').value='';root.classList.remove('pg-wide');};
+    root.openExample=version=>ready.then(()=>{
+      if(editorBox.isConnected && !controller)root.loadExample(version);
+    });
+    root.dispose=()=>{
+      root.openExample=null;
+      revision++;
+      controller?.abort();
+      edit.destroy();
+      root.replaceChildren();
+      root.classList.remove('pg-wide');
+      root.loadExample=null;
+      root.dispose=null;
+      root.onkeydown=null;
+    };
   }
-  window.Playground={mount,parseTable,program};
+  window.Playground={mount,parseTable,program,compare};
 })();

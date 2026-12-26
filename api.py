@@ -17,11 +17,9 @@ from sklearn.tree import DecisionTreeClassifier
 
 import lessons
 from training import router as training_router
-from runner import router as runner_router
 
-app = FastAPI(title="ML Algo Studio", version="1.8.0")
+app = FastAPI(title="ML Algo Studio", version="1.9.0")
 app.include_router(training_router)
-app.include_router(runner_router)
 root = Path(__file__).parent
 for folder in ("js", "css"):
     app.mount("/" + folder, StaticFiles(directory=root / folder))
@@ -173,10 +171,12 @@ def build_source(fn):
         helpers.append(lessons.residuals)
     if fn in (lessons.polynomial, lessons.bias_variance):
         helpers.append(lessons.fit_curve)
-    if fn in (lessons.forest, lessons.arena, lessons.boosting):
+    if fn in (lessons.forest, lessons.boosting):
+        helpers.append(lessons.tree_batch)
+    if fn is lessons.arena:
         helpers.append(lessons.tree_output)
     imports = "import math\nimport numpy as np\n"
-    return {"source":imports+"\n"+"\n".join(inspect.getsource(f) for f in helpers+[fn]),
+    return {"source":imports+"\n"+"\n".join(inspect.getsource(f) for f in [fn]+helpers),
             "function":fn.__name__}
 
 

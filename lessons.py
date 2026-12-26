@@ -38,11 +38,10 @@ def loss(x, y, p, model):
     width = q3 - q1
     low, high = q1 - 1.5 * width, q3 + 1.5 * width
     z = (values - mean) / sigma if sigma else [None] * len(y)
-    flags = []
-    for value, score in zip(values, z):
-        outside = value < low or value > high
-        extreme = score is not None and abs(score) >= 3 - 1e-12
-        flags.append(["Neither", "IQR only", "Z only", "Both"][int(outside) + 2 * int(extreme)])
+    outside = (values < low) | (values > high)
+    extreme = np.abs(z) >= 3 - 1e-12 if sigma else np.zeros(len(y), dtype=bool)
+    flags = np.select([outside & extreme, outside, extreme],
+                      ["Both", "IQR only", "Z only"], default="Neither")
     return table(f"MAE {np.abs(error).mean():.5g} · MSE {(error**2).mean():.5g} · μ {mean:.5g} · σ {sigma:.5g}",
                  [["x", "absolute"], ["x", "squared"]],
                  point_id=p.get("ids", range(1,len(x)+1)), x=x, actual=y, prediction=prediction, error=error,
@@ -55,16 +54,16 @@ def descent(x, y, p, model):
     rates = p["rates"]
     if len(rates) > 80 or any(not 0 <= rate <= 2 for rate in rates):
         raise ValueError("Use up to 80 rates in [0, 2].")
-    history = []
-    for step, rate in enumerate([None] + rates):
-        if step:
-            w, b = w - rate * dw, b - rate * db
-        cost = 0.5 * w**2 + 1.8 * b**2
-        dw, db = w, 3.6 * b
-        history.append((step, rate, w, b, cost, dw, db, math.hypot(dw, db)))
+    # Both gradients scale their own coordinate. Multiply the step factors.
+    rate = np.asarray(rates)
+    w = w * np.cumprod(np.r_[1, 1 - rate])
+    b = b * np.cumprod(np.r_[1, 1 - 3.6 * rate])
+    cost = 0.5 * w**2 + 1.8 * b**2
+    dw, db = w, 3.6 * b
     return table("Loss and gradient along the path",
                  [["step", "loss"], ["step", "gradient_norm"]],
-                 **dict(zip(["step", "rate", "w", "b", "loss", "dw", "db", "gradient_norm"], zip(*history))))
+                 step=np.arange(len(w)), rate=[None] + rates, w=w, b=b,
+                 loss=cost, dw=dw, db=db, gradient_norm=np.hypot(dw, db))
 
 
 def fit_curve(x, y, degree, penalty):
@@ -187,16 +186,27 @@ def tree_output(tree, x, y):
     return tree.get("label", tree.get("val")), depth
 
 
+def tree_batch(node, x, y, depth=0):
+    """Route the whole batch through each split."""
+    if node["leaf"]:
+        value = node.get("label", node.get("val"))
+        return np.full(len(x), value), np.full(len(x), depth)
+    left = (x if node["feat"] == "x" else y) <= node["thresh"]
+    a, da = tree_batch(node["left"], x, y, depth + 1)
+    b, db = tree_batch(node["right"], x, y, depth + 1)
+    return np.where(left, a, b), np.where(left, da, db)
+
+
 def forest(x, y, p, model):
     trees = model.get("trees", [model])
-    answers = []
-    for a, b in zip(x, y):
-        votes, depths = zip(*(tree_output(t, a, b) for t in trees))
-        if any(type(v) is not int or v not in (0, 1, 2) for v in votes):
-            raise ValueError("Invalid tree class.")
-        counts = np.bincount(votes)
-        answers.append((counts.argmax(), counts.max()/len(trees), np.mean(depths)))
-    prediction, agreement, depth = zip(*answers)
+    votes, depths = zip(*(tree_batch(tree, x, y) for tree in trees))
+    votes = np.asarray(votes)
+    if votes.dtype.kind not in "iu" or not np.isin(votes, [0, 1, 2]).all():
+        raise ValueError("Invalid tree class.")
+    counts = np.stack([(votes == label).sum(axis=0) for label in range(3)])
+    prediction = counts.argmax(axis=0)
+    agreement = counts.max(axis=0) / len(trees)
+    depth = np.mean(depths, axis=0)
     return table(f"{len(trees)} tree(s) · fraction of votes for the winning class",
                  [["x","y"], ["mean_depth","agreement" if len(trees)>1 else "error"]], x=x, y=y, label=p["labels"],
                  prediction=prediction, mean_depth=depth, agreement=agreement,
@@ -206,8 +216,8 @@ def forest(x, y, p, model):
 def boosting(x, y, p, model):
     score = np.full(len(x), model["baseLogOdds"], dtype=float)
     for tree in model["stages"]:
-        correction = [tree_output(tree, a, b)[0] for a,b in zip(x,y)]
-        score += model["lr"] * np.array(correction)
+        correction, _ = tree_batch(tree, x, y)
+        score += model["lr"] * correction
     cost = np.logaddexp(0, np.where(np.array(p["labels"]) == 1, -score, score))
     return table(f"{len(model['stages'])} trees · mean log loss {cost.mean():.5g}",
                  [["score", "probability"], ["score", "log_loss"]],

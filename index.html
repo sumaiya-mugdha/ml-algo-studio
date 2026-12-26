@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/education.css">
   <link rel="stylesheet" href="css/portal.css">
+  <link rel="stylesheet" href="css/studio.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism.min.css" crossorigin="anonymous">
 </head>
@@ -120,7 +121,6 @@
     </div>
 
     <main class="workspace">
-      <section class="stage" aria-label="Algorithm visualization">
         <div class="intuition-bar">
           <div class="intuition-head">
             <h1 class="algo-heading" id="algoTitle">Neural Network (MLP)</h1>
@@ -129,6 +129,7 @@
           <p class="algo-intuition" id="algoIntuition"></p>
         </div>
 
+      <section class="stage" aria-label="Algorithm visualization">
         <div class="break-banner hidden" id="breakItBanner" role="alert"></div>
 
         <div class="toolbar" id="toolbar" role="toolbar" aria-label="Canvas and training controls"></div>
@@ -164,29 +165,6 @@
 
         <div class="probe-banner hidden" id="probeBanner" role="status" aria-live="polite"></div>
 
-        <div class="metrics-grid" id="metricsGrid"></div>
-
-        <div class="curve-card" id="curveCard">
-          <div class="card-header-row">
-            <h2 class="section-label" id="curveTitle">Dynamic Analysis</h2>
-            <span class="curve-legend" id="curveLegend"></span>
-          </div>
-          <div class="curve-stage" id="curveStage"></div>
-          <div class="curve-hint" id="curveHint"></div>
-        </div>
-
-        <div class="notice-card">
-          <div class="notice-title">What to notice</div>
-          <p class="notice-body" id="whatToNotice"></p>
-        </div>
-
-        <div class="internals-card hidden" id="internalsCard">
-          <div class="card-header-row">
-            <h2 class="section-label" id="internalsTitle">Model Internals</h2>
-            <div class="sub-tabs" id="internalsTabs"></div>
-          </div>
-          <div class="svg-stage" id="internalsStage"></div>
-        </div>
       </section>
 
       <aside class="controls-rail" aria-label="Data, model, and break-it controls">
@@ -250,6 +228,31 @@
           </div>
         </details>
       </aside>
+      <section class="studio-details" aria-label="Model diagnostics">
+        <div class="metrics-grid" id="metricsGrid"></div>
+
+        <div class="curve-card" id="curveCard">
+          <div class="card-header-row">
+            <h2 class="section-label" id="curveTitle">Dynamic Analysis</h2>
+            <span class="curve-legend" id="curveLegend"></span>
+          </div>
+          <div class="curve-stage" id="curveStage"></div>
+          <div class="curve-hint" id="curveHint"></div>
+        </div>
+
+        <div class="notice-card">
+          <div class="notice-title">What to notice</div>
+          <p class="notice-body" id="whatToNotice"></p>
+        </div>
+
+        <div class="internals-card hidden" id="internalsCard">
+          <div class="card-header-row">
+            <h2 class="section-label" id="internalsTitle">Model Internals</h2>
+            <div class="sub-tabs" id="internalsTabs"></div>
+          </div>
+          <div class="svg-stage" id="internalsStage"></div>
+        </div>
+      </section>
     </main>
 
     <section class="live-results" id="studioResults" aria-label="Live Python calculations"></section>
@@ -311,6 +314,8 @@
   <script src="js/liveResults.js"></script>
   <script src="js/pythonRunner.js"></script>
   <script src="js/playground.js"></script>
+  <script src="js/editor.bundle.js"></script>
+  <script src="js/examples.js"></script>
   <script src="js/education.js"></script>
   <script src="js/catalog.js"></script>
   <script src="js/thumbnails.js"></script>

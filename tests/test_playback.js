@@ -45,5 +45,19 @@ require('../js/playground');
                         {...result,columns:['<p>']}, {...result,rows:Array(1001).fill(result.rows[0])}]){
     assert.throws(()=>Playground.parseTable(JSON.stringify(invalid)),/Cannot plot/);
   }
+  const compare=Playground.compare;
+  const reference={columns:['pc1','pc2'],rows:[[1,2],[-4,5]]};
+  const flipped={columns:['pc2','pc1'],rows:[[2,-1],[5,4.000001]]};
+  assert.match(compare('pca',flipped,reference),/^Matched/);
+  flipped.rows[1][1]=-4;
+  assert.match(compare('pca',flipped,reference),/pc1/);
+  const clusters=(...labels)=>({columns:['cluster'],rows:labels.map(k=>[k])});
+  const target=clusters(0,0,1,-1);
+  assert.match(compare('dbscan',clusters(4,4,2,-1),target),/^Matched/);
+  for(const invalid of [clusters(4,3,2,-1),clusters(4,4,4,-1),clusters(4,4,2,1)])
+    assert.match(compare('dbscan',invalid,target),/cluster/);
+  assert.match(compare('knn',clusters(1),target),/rows/);
+  assert.match(compare('knn',reference,target),/rows/);
+  assert.match(compare('knn',reference,clusters(1,2)),/Missing column/);
   console.log('Playback batching, invalidation and custom result validation passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

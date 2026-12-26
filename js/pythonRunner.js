@@ -79,19 +79,5 @@
     });
   }
 
-  async function server(code,key,signal){
-    const response=await fetch('/playground/run',{
-      method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'text/plain'},
-      body:code,signal:AbortSignal.any([signal,AbortSignal.timeout(20000)])
-    });
-    const result=await response.json();
-    if(!response.ok)throw Error(result.detail||'Server run failed.');
-    const marker='\n__STUDIO_TABLE__', at=result.output.lastIndexOf(marker);
-    if(at!==-1){
-      result.data=result.output.slice(at+marker.length);
-      result.output=result.output.slice(0,at);
-    }
-    return result;
-  }
-  window.PythonRunner={browser,server};
+  window.PythonRunner={browser};
 })();

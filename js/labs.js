@@ -96,6 +96,7 @@
     const meta = window.MLCatalog ? window.MLCatalog.getById(id) : null;
     if (!root || !def || !meta) return;
 
+    root.querySelector('.pg')?.dispose?.();
     activeId = id;
     activeState = defaultsFor(def);
     activeBreakNote = '';
@@ -176,7 +177,7 @@
                 <span class="coord-readout" id="labCoordReadout">x: 0.00, y: 0.00</span>
               </div>
             </div>
-            <div class="metrics-grid" id="labMetrics" style="margin-top:14px;"></div>
+
 
           </div>
 
@@ -225,6 +226,7 @@
               </div>
             </div>
           </aside>
+            <div class="metrics-grid" id="labMetrics"></div>
         </div>
 
         <section class="live-results" id="labResults" aria-label="Live Python calculations"></section>

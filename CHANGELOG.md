@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+- Added four code tabs, a resizable CodeMirror 6 editor and numerical comparison with FastAPI across 28 lessons.
+- Moved custom execution entirely into browser workers. The FastAPI app no longer registers the server runner.
+- Aligned diagnostic panels with the main workspace and adapted lesson widths for wider displays.
+- Vectorized outlier flags, quadratic descent paths and batched tree predictions.
+
 ## 1.8.0
 
 - Added editable Pyodide programs, two reference examples and linked custom results in each of 28 lessons.

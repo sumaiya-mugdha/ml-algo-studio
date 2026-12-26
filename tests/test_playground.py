@@ -2,17 +2,14 @@
 import contextlib
 import io
 import json
-import os
 import subprocess
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 from fastapi.testclient import TestClient
 from threadpoolctl import threadpool_limits
 
 from api import app, lesson_source
-from runner import command, MAX_CODE
 
 
 class PlaygroundTests(unittest.TestCase):
@@ -58,7 +55,7 @@ class PlaygroundTests(unittest.TestCase):
     def test_reference_programs(self):
         with contextlib.redirect_stdout(io.StringIO()), threadpool_limits(limits=1):
             for topic, example in self.cases.items():
-                for variant in ("snippet","numpy"):
+                for variant in ("snippet","numpy","sklearn"):
                     with self.subTest(topic=topic,variant=variant):
                         exec(compile(example["code"][variant],topic,"exec"),{"__name__":"__main__"})
 
@@ -97,23 +94,5 @@ class PlaygroundTests(unittest.TestCase):
                 self.assertEqual([i for i,row in enumerate(actual) if row[-1]=="Core"],
                                  list(expected.core_sample_indices_))
 
-    def test_runner_is_opt_in(self):
-        key = "x"*40
-        with patch.dict(os.environ,{"ML_STUDIO_RUN_KEY":""}), patch("runner.isolated") as execute:
-            def submit(code="print(1)", token=key):
-                return self.client.post("/playground/run",content=code,headers={"Authorization":"Bearer "+token})
-            self.assertEqual(submit().status_code,503)
-            os.environ["ML_STUDIO_RUN_KEY"] = key
-            self.assertEqual(submit(token="invalid").status_code,403)
-            with patch("runner.shutil.which",return_value=None):
-                self.assertEqual(submit().status_code,503)
-            with patch("runner.shutil.which",return_value="docker"):
-                self.assertEqual(submit("x"*(MAX_CODE+1)).status_code,413)
-                execute.assert_not_called()
-                execute.return_value={"ok":True,"output":"1"}
-                self.assertEqual(submit().json()["output"],"1")
-                execute.assert_called_once()
-        args = command("docker","test")
-        for flag in ["--runtime=runsc","--network=none","--read-only","--cap-drop=ALL","--memory=512m"]:
-            self.assertIn(flag,args)
-        self.assertFalse(any(x.startswith(("--volume","--mount","--privileged")) for x in args))
+    def test_no_server_execution(self):
+        self.assertEqual(self.client.post("/playground/run", content="print(1)").status_code, 404)

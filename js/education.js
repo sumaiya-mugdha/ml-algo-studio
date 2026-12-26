@@ -4859,6 +4859,7 @@ if __name__ == "__main__":
       <div class="edu-code-container">
         <div class="edu-code-bar">
           <span class="edu-code-filename">${data.code.filename}</span>
+          <button class="btn btn-sm" data-edit-code type="button">Open in Playground</button>
           <button class="btn btn-sm copy-code-btn" type="button" data-copy-code aria-label="Copy reference Python code">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
             <span data-copy-text>Copy Code</span>
@@ -4997,8 +4998,8 @@ if __name__ == "__main__":
               <span class="edu-card-title-badge">NumPy &amp; Scikit-Learn</span>
             </div>
             <div class="lesson-switch">
-              <button type="button" class="btn btn-sm" data-version="snippet" aria-pressed="true">${data.code.numpy?"From scratch":"Worked example"}</button>
-              ${data.code.numpy?'<button type="button" class="btn btn-sm" data-version="numpy" aria-pressed="false">NumPy</button>':''}
+              <button type="button" class="btn btn-sm" data-version="snippet" aria-pressed="true">${data.code.numpy?"From Scratch":"Worked example"}</button>
+              ${data.code.numpy?'<button type="button" class="btn btn-sm" data-version="numpy" aria-pressed="false">Vectorized (NumPy)</button><button type="button" class="btn btn-sm" data-version="sklearn" aria-pressed="false">Scikit-learn</button>':''}
               <button type="button" class="btn btn-sm" data-version="play" aria-pressed="false">Playground</button>
               <small role="status">Example inputs · copy to run in Python</small>
             </div>
@@ -5070,10 +5071,16 @@ if __name__ == "__main__":
       if(playing){
         if(!playground.firstChild)Playground.mount(playground,algoId,data,result);
       }else{
-        code.textContent=data.code[current];
+        code.textContent=window.lessonExample(algoId,data.code,current);
         if(window.Prism?.highlightElement)window.Prism.highlightElement(code);
       }
     });
+    const open=container.querySelector('[data-edit-code]');
+    if(open)open.onclick=()=>{
+      const selected=container.querySelector('[data-version][aria-pressed=true]').dataset.version;
+      container.querySelector('[data-version=play]').click();
+      playground.openExample(selected);
+    };
     // 3. Attach Copy Code Button Handler
     const copyBtn = container.querySelector('[data-copy-code]');
     const copyText = container.querySelector('[data-copy-text]');

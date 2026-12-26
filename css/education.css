@@ -653,7 +653,6 @@ code[class*="language-"] {
 .live-lesson .live-results:has(.live-selected) + .xl-scroll { display:none; }
 .live-lesson .live-results { border:0; padding:0; margin:16px 0; max-width:none; }
 
-/* Playground shares the lesson palette. Text and highlight layers must align. */
 .edu-code-container[hidden], .pg[hidden], .pg [hidden], .lesson-switch [hidden] { display:none!important; }
 .pg { --paper:#fafbfc; --ink:#202b3b; min-width:0; color:var(--text-main); }
 :root[data-theme=dark] .pg { --paper:#0c0f14; --ink:#e4e4e7; }
@@ -670,33 +669,15 @@ code[class*="language-"] {
 .pg-code { position:relative; height:clamp(320px,54vh,570px); background:var(--paper); color:var(--ink);
   overflow:hidden; border-radius:12px; border:1px solid var(--border); }
 .pg-code:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
-.pg-code :is(pre,textarea,.pg-lines), .pg-output {
-  font:14px/22px Consolas,"Liberation Mono",monospace; letter-spacing:normal; text-align:left; tab-size:4;
-  font-variant-ligatures:none; white-space:pre; text-shadow:none; text-transform:none;
-  padding:14px 10px 32px; border:0; margin:0; box-sizing:border-box; border-radius:0;
-}
-.pg-code :is(pre,textarea,.pg-lines) { position:absolute; inset:0 0 0 3.5rem; width:calc(100% - 3.5rem); height:100%; overflow:hidden; background:transparent; color:inherit; }
-.pg-code .pg-lines { inset:0 auto 0 0; width:3.5rem; text-align:right; color:var(--text-muted); border-right:1px solid var(--border); user-select:none; }
-.pg-code textarea { resize:none; color:transparent; caret-color:var(--ink); overflow:auto; outline:none; -webkit-text-fill-color:transparent; }
-.pg-code textarea::selection { background:rgba(77,140,255,.28); }
-.pg-code .token { font:inherit; background:transparent; text-shadow:none; }
-:root[data-theme=dark] .pg-code .token { color:#b9dafe; }
-:root[data-theme=dark] .pg-code .keyword { color:#d9b9ff; }
-:root[data-theme=dark] .pg-code .string { color:#99e9c2; }
-:root[data-theme=dark] .pg-code .comment { color:#a2aec2; }
 .pg-status { margin:18px 0 10px; }
 .pg-output { min-height:72px; max-height:18rem; background:var(--paper); color:var(--ink); border:1px solid var(--border); border-radius:10px; padding:12px; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; }
 .pg-wide { position:fixed; inset:0; overflow:auto; padding:clamp(16px,4vw,60px); z-index:9999; background:var(--bg-surface); }
-body:has(.pg-wide:not([hidden])) { overflow:hidden; }
 .pg-wide .pg-code { height:62vh; }
-@media(max-width:600px){.pg [data-pg=expand],.pg [data-pg=apply]{margin-left:0}.pg-code :is(pre,textarea,.pg-lines){font-size:13px}}
 @media(prefers-reduced-motion:no-preference){.live-plots circle{transition:cx 55ms linear,cy 55ms linear;}}
 @media(max-width:600px){
   .edu-container { padding-inline:10px; gap:18px; }
   .lab-shell .edu-container { padding-inline:0; }
   .edu-card { padding:12px; }
-  .pg-code .pg-lines { width:2.5rem; padding-inline:4px; }
-  .pg-code :is(pre,textarea) { left:2.5rem; width:calc(100% - 2.5rem); padding-inline:6px; }
   .pg-bar .btn, .pg-bar select { padding:8px; font-size:13px; }
   .pg-wide { padding:8px; }
   .pg .live-results { padding:0; border:0; }
