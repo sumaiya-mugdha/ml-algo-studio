@@ -1,4 +1,4 @@
-// Automated Integration & Integrity Test for ML Algo Studio (31 Live Algorithms + A-Z Glossary)
+// Automated Integration & Integrity Test for ML Algo Studio (28 Live Algorithms + A-Z Glossary)
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -46,21 +46,21 @@ const catalog = ctx.MLCatalog;
 const thumbs = ctx.MLThumbnails;
 const labs = ctx.MLLabsRegistry;
 
-assert.strictEqual(catalog.ALGORITHMS.length, 31, 'Expected 31 total algorithms');
-assert.strictEqual(catalog.getLiveAlgorithms().length, 31, 'Expected all 31 algorithms live');
+assert.strictEqual(catalog.ALGORITHMS.length, 28, 'Expected 28 total algorithms');
+assert.strictEqual(catalog.getLiveAlgorithms().length, 28, 'Expected all 28 algorithms live');
 assert.strictEqual(catalog.getComingSoonAlgorithms().length, 0, 'Expected 0 coming soon algorithms');
 
 const studioAlgos = catalog.ALGORITHMS.filter((a) => a.mode === 'studio');
 const labAlgos = catalog.ALGORITHMS.filter((a) => a.mode === 'lab');
 assert.strictEqual(studioAlgos.length, 11, 'Expected 11 Studio engines');
-assert.strictEqual(labAlgos.length, 20, 'Expected 20 Interactive Labs');
+assert.strictEqual(labAlgos.length, 17, 'Expected 17 Interactive Labs');
 
 // 2. Verify every Studio algorithm exists in app.js
 for (const a of studioAlgos) {
   assert(appSrc.includes(`${a.studioId}: {`), `studioId ${a.studioId} missing in app.js`);
 }
 
-// 3. Execute render() and breakIt.apply() on all 20 Interactive Labs with a mock 2D canvas
+// 3. Execute render() and breakIt.apply() on all 17 Interactive Labs with a mock 2D canvas
 const noop = () => {};
 const mockCtx = {
   setTransform: noop, fillRect: noop, strokeRect: noop, beginPath: noop, moveTo: noop,
@@ -96,10 +96,10 @@ for (const a of labAlgos) {
 
 // 3b. Verify openLab and educational section rendering for Foundations (Batch 1), Regression (Batch 2), Classification (Batch 3), Ensembles (Batch 4), and Unsupervised (Batch 5)
 const liveLabAlgosToTest = [
-  'what-is-a-model', 'loss-functions', 'gradient-descent', 'optimizers', 'overfitting-underfitting',
-  'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression', 'elastic-net',
+  'what-is-a-model', 'loss-functions', 'gradient-descent', 'overfitting-underfitting',
+  'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression',
   'decision-boundaries', 'kernel-trick',
-  'bagging', 'adaboost',
+  'adaboost',
   'dbscan', 't-sne'
 ];
 for (const fid of liveLabAlgosToTest) {
@@ -244,16 +244,6 @@ assert.strictEqual(stLasso.olsY, -2.0, 'Expected onDrag to update olsY in lasso-
 lassoLab.resetPoints(stLasso);
 assert.strictEqual(stLasso.olsX, undefined, 'Expected resetPoints to clear olsX in lasso-regression');
 
-const enetLab = labs['elastic-net'];
-const stEnet = { lambda: 1.0, ratio: 0.5, olsX: 2.2, olsY: 1.0 };
-const dragEnet = enetLab.findDraggable(stEnet, null, toPxParam, { px: toPxParam(stEnet.olsX, stEnet.olsY).px + 1, py: toPxParam(stEnet.olsX, stEnet.olsY).py + 1 });
-assert(dragEnet && dragEnet.type === 'ols', 'Expected findDraggable to find OLS target in elastic-net');
-enetLab.onDrag(stEnet, dragEnet, { x: -1.0, y: 2.8 });
-assert.strictEqual(stEnet.olsX, -1.0, 'Expected onDrag to update olsX in elastic-net');
-assert.strictEqual(stEnet.olsY, 2.8, 'Expected onDrag to update olsY in elastic-net');
-enetLab.resetPoints(stEnet);
-assert.strictEqual(stEnet.olsX, undefined, 'Expected resetPoints to clear olsX in elastic-net');
-
 // 3e. Verify Add / Delete / Drag / Controls on Batch 3 (Classification)
 const dbLab = labs['decision-boundaries'];
 const stDB = { dataset: 'moons', k: 5, noise: 0.15, samples: 40 };
@@ -290,23 +280,6 @@ assert.strictEqual(stKT.extraPoints, undefined, 'Expected resetPoints to clear e
 assert.strictEqual(stKT.angle, 0.50, 'Expected resetPoints to restore default camera angle in kernel-trick');
 
 // 3g. Verify Add & Delete Data Point and Drag interactions on Ensembles (Batch 4) and Unsupervised (Batch 5)
-const baggingLab = labs['bagging'];
-const stBag = { trees: 7, depth: 2, noise: 0.18, samples: 36 };
-baggingLab.addPoint(stBag, { x: 1.5, y: -1.2 });
-assert.strictEqual(stBag.points.length, 37, 'Expected 37 points after addPoint in bagging');
-baggingLab.deletePoint(stBag, { x: 1.5, y: -1.2 });
-assert.strictEqual(stBag.points.length, 36, 'Expected 36 points after deletePoint in bagging');
-baggingLab.addPointsBatch(stBag);
-assert.strictEqual(stBag.points.length, 40, 'Expected 40 points after addPointsBatch in bagging');
-const firstBag = stBag.points[0];
-const dragBag = baggingLab.findDraggable(stBag, { x: firstBag.x, y: firstBag.y });
-assert(dragBag && dragBag.type === 'point', 'Expected findDraggable to capture point in bagging');
-baggingLab.onDrag(stBag, dragBag, { x: 2.2, y: -2.0 });
-assert.strictEqual(firstBag.x, 2.2, 'Expected onDrag to update point x in bagging');
-assert.strictEqual(firstBag.y, -2.0, 'Expected onDrag to update point y in bagging');
-baggingLab.resetPoints(stBag);
-assert.strictEqual(stBag.points, undefined, 'Expected resetPoints to clear points in bagging');
-
 const adaLab = labs['adaboost'];
 const stAda = { rounds: 6, noise: 0, samples: 28 };
 adaLab.addPoint(stAda, { x: 1.0, y: 1.0 });
@@ -358,13 +331,13 @@ assert.strictEqual(stTSNE.extraClusters, undefined, 'Expected resetPoints to cle
 assert.strictEqual(stTSNE.iter, 85, 'Expected resetPoints to restore iter in t-sne');
 
 // 3h. Verify Routing: hash parsing and Learning Path navigation
-const r1 = ctx.window.MLPortal.parseRouteFromLocation('#lab/bagging');
+const r1 = ctx.window.MLPortal.parseRouteFromLocation('#lab/adaboost');
 assert.strictEqual(r1.view, 'lab');
-assert.strictEqual(r1.labId, 'bagging');
+assert.strictEqual(r1.labId, 'adaboost');
 
-const r2 = ctx.window.MLPortal.parseRouteFromLocation('#bagging');
+const r2 = ctx.window.MLPortal.parseRouteFromLocation('#adaboost');
 assert.strictEqual(r2.view, 'lab');
-assert.strictEqual(r2.labId, 'bagging');
+assert.strictEqual(r2.labId, 'adaboost');
 
 const r3 = ctx.window.MLPortal.parseRouteFromLocation('#lab/dbscan');
 assert.strictEqual(r3.view, 'lab');
@@ -381,11 +354,23 @@ const studioRoute = ctx.window.MLPortal.parseRouteFromLocation('#linear-regressi
 assert.strictEqual(studioRoute.view, 'studio');
 assert.strictEqual(studioRoute.studioId, 'linear_reg');
 
-// 4. Verify all Learning Path & 48 A-Z Glossary links resolve cleanly
+// 4. Verify all Learning Path & 45 A-Z Glossary links resolve cleanly
+assert.deepStrictEqual(Array.from(catalog.LEARNING_PATH,stage=>stage.items.length),[4,5,7,3,4,5]);
+assert.strictEqual(catalog.ALGORITHMS[0].title,'Equation of a Line');
+assert.strictEqual(catalog.ALGORITHMS.map(a=>a.id).join(' '),catalog.LEARNING_PATH.flatMap(stage=>stage.items).join(' '));
+assert.strictEqual(catalog.CATEGORIES.slice(1).join('|'),catalog.LEARNING_PATH.map(s=>s.name).join('|'));
+for(const removed of ['bagging','optimizers','elastic-net']){
+  assert(!catalog.getById(removed) && !labs[removed]);
+  assert.strictEqual(ctx.MLPortal.parseRouteFromLocation('#lab/'+removed).view,'visualizations');
+}
+for(const topic of catalog.ALGORITHMS){
+  for(const link of [...topic.prerequisites,...topic.next])assert(catalog.getById(link));
+}
 for (const stage of catalog.LEARNING_PATH) {
+  for(const id of stage.items)assert.strictEqual(catalog.getById(id).category,stage.name);
   for (const id of stage.items) assert(catalog.getById(id), `Path references unknown id: ${id}`);
 }
-assert(catalog.GLOSSARY.length >= 45, `Expected 48 glossary entries, got ${catalog.GLOSSARY.length}`);
+assert(catalog.GLOSSARY.length >= 45, `Expected 45 glossary entries, got ${catalog.GLOSSARY.length}`);
 for (const g of catalog.GLOSSARY) {
   assert(catalog.getById(g.targetId), `Glossary term "${g.term}" references unknown targetId: ${g.targetId}`);
   assert(Array.isArray(g.covers) && g.covers.length > 0, `Glossary term "${g.term}" missing covers tags`);
@@ -399,7 +384,7 @@ assert(portalCss.includes(':root[data-theme="dark"]'));
 assert(!portalCss.includes('data-surface'));
 assert(!html.includes('surfaceToggleBtn'));
 
-console.log(`PORTAL INTEGRATION TESTS PASSED: 31 live algorithms (11 Studio + 20 rendered Labs), ${catalog.GLOSSARY.length} A-Z Glossary entries verified!`);
+console.log(`PORTAL INTEGRATION TESTS PASSED: 28 live algorithms (11 Studio + 17 rendered Labs), ${catalog.GLOSSARY.length} A-Z Glossary entries verified!`);
 
 let arena;
 dbLab.render(mockCanvas,{dataset:'moons',samples:40,noise:0.45,k:1},{setMetrics:m=>arena=m});
@@ -440,7 +425,7 @@ vm.runInNewContext(appSrc,picker);
 vm.runInNewContext(fs.readFileSync(path.join(root,'js/portal.js'),'utf8')
   .replace('function chooseModels()', 'window.testPicker=chooseModels; function chooseModels()'),picker);
 picker.testPicker();
-assert.strictEqual(new Set(list.children.map(b=>b.value)).size,31);
+assert.strictEqual(new Set(list.children.map(b=>b.value)).size,28);
 assert(nodes.beginStudio.disabled);
 const classifiers=['knn','logistic_reg','svm','decision_tree','neural_net','random_forest','gradient_boosting','naive_bayes'];
 for(const button of list.children){
@@ -454,7 +439,7 @@ for(const button of list.children){
   button.onclick();
   assert(nodes.beginStudio.disabled);
 }
-console.log('Loss, descent and 31 Studio choices passed');
+console.log('Loss, descent and 28 Studio choices passed');
 
 const fitted=lesson.fits([-2,-1,0,1,2].map(x=>({x,y:2*x+1+(x===0?10:0)})));
 assert.deepStrictEqual(fitted,[{w:2,b:1,mae:2},{w:2,b:3,mse:16}]);
@@ -484,7 +469,54 @@ homeNodes.heroResetBtn.onclick();
 assert.strictEqual(homeNodes.heroAccBadge.textContent,initialBadge);
 assert.strictEqual(homeNodes.heroClassABtn['aria-pressed'],'true');
 cards[0].onclick({preventDefault:noop});
-assert.strictEqual(dialog.innerHTML.match(/data-topic=/g).length,5);
+assert.strictEqual(dialog.innerHTML.match(/data-topic=/g).length,4);
 cards[1].onclick({preventDefault:noop});
 assert(!dialog.innerHTML.includes('data-topic="gradient-descent"'));
 console.log('Fitted lines, Home reset and stage topics passed');
+
+vm.runInNewContext(fs.readFileSync(path.join(root,'js/logisticFigures.js'),'utf8'),ctx);
+const {binaryLogLoss,sigmoid,evalLogisticRegression}=ctx.MLAlgorithms;
+assert.strictEqual(sigmoid(0),.5);
+assert.strictEqual(binaryLogLoss(0,1),Math.log(2));
+assert.strictEqual(binaryLogLoss(1000,0),1000);
+assert.strictEqual(binaryLogLoss(-1000,1),1000);
+assert.strictEqual(evalLogisticRegression([{x:1,y:0,label:0}],1000,0,0).loss,1000);
+for(const score of [-1000,-1,0,2,1000]){
+  for(const label of [0,1,undefined]){
+    const output=ctx.LogisticFigures.figures({w1:1,w2:1,b:-2},{x:score,y:2,label});
+    assert.strictEqual(output.match(/<figure>/g).length,3);
+    assert(!/NaN|Infinity|undefined/.test(output));
+    assert(output.includes(label==null?'If class 1':'True class '+label));
+  }
+}
+console.log('Logistic score, sigmoid and binary log loss passed');
+const stagesExpected=[
+  'what-is-a-model loss-functions gradient-descent overfitting-underfitting',
+  'linear-regression polynomial-regression ridge-regression lasso-regression bias-variance',
+  'logistic-regression k-nearest-neighbors naive-bayes decision-trees decision-boundaries support-vector-machines kernel-trick',
+  'random-forests adaboost gradient-boosting',
+  'k-means dbscan pca t-sne',
+  'activation-functions perceptron backpropagation neural-network attention'
+];
+cards.forEach((card,i)=>{
+  card.onclick({preventDefault:noop});
+  assert.strictEqual(Array.from(dialog.innerHTML.matchAll(/data-topic="([^"]+)"/g),m=>m[1]).join(' '),stagesExpected[i]);
+});
+assert.strictEqual(catalog.getById('equation-of-a-line'),catalog.ALGORITHMS[0]);
+ctx.Option=class {constructor(text,value){this.value=String(value);this.text=text}};
+const rowSelect={options:[],replaceChildren(){this.options=[];this.value=''},add(option){
+  if(!this.options.length)this.value=option.value;
+  this.options.push(option);
+}};
+const charts={};
+const panel={querySelector:q=>q==='#logisticExample'?rowSelect:charts};
+const rows=[{x:1,y:2,label:0},{x:3,y:4,label:1}];
+const plotExamples=()=>ctx.LogisticFigures.render(panel,rows,{w1:1,w2:0,b:0},{x:0,y:0});
+plotExamples();
+assert(charts.innerHTML.includes('True class 0'));
+rowSelect.value='1';rowSelect.onchange();
+assert(charts.innerHTML.includes('True class 1'));
+rows.shift();plotExamples();
+assert.strictEqual(rowSelect.value,'0');
+rowSelect.value='probe';rowSelect.onchange();
+assert(charts.innerHTML.includes('If class 1') && charts.innerHTML.includes('If class 0'));

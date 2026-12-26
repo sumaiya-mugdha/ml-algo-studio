@@ -56,7 +56,8 @@
     const parts = clean.split('/');
     const head = (parts[0] || '').split('?')[0].toLowerCase();
     if (head === 'lab' && parts[1]) {
-      return { view: 'lab', labId: parts[1] };
+      const topic = window.MLCatalog.getById(parts[1]);
+      return topic?.mode === 'lab' ? { view: 'lab', labId: topic.id } : { view: 'visualizations', labId: null };
     }
     if ((head === 'algo' || head === 'algorithm') && parts[1]) {
       const match = window.MLCatalog ? (window.MLCatalog.getById(parts[1]) || window.MLCatalog.getByStudioId(parts[1])) : null;
@@ -140,7 +141,7 @@
     list.replaceChildren();
     start.disabled = true;
     start.textContent = 'Start';
-    note.textContent = 'Choose any of the 31 topics.';
+    note.textContent = `Choose any of the ${entries.length} topics.`;
     for (const item of entries) {
       const button = document.createElement('button');
       button.className = 'btn';
@@ -153,7 +154,7 @@
         const [first] = chosen;
         const canCompare = entries.some(a => window.canPair(first,a.studioId));
         note.textContent = chosen.size === 2 ? '2 selected · Both classifiers use the same points.' :
-          chosen.size === 0 ? 'Choose any of the 31 topics.' :
+          chosen.size === 0 ? `Choose any of the ${entries.length} topics.` :
           canCompare ? '1 selected · Choose another highlighted classifier or start solo. Other topics use different inputs.' :
           '1 selected · Single mode. This topic has its own data or controls.';
         for (const b of list.children) {

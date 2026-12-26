@@ -427,7 +427,7 @@
 
 .path-teaser-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -1300,3 +1300,13 @@
   .live-lesson *, .stage-dialog *, .hero-canvas-card * { transition:none!important; animation:none!important; }
 }
 #xlCompare[aria-pressed=true] { color:var(--accent); background:var(--accent-tint); border-color:var(--accent); }
+
+.lr-picker { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; font-size:.85rem; }
+.lr-picker select { max-width:100%; padding:.5rem; border-radius:8px; background:var(--bg-surface); color:var(--text-main); border:1px solid var(--border); }
+.lr-picker select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.lr-figures { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; margin-top:10px; }
+.lr-figures figure { margin:0; min-width:0; background:var(--bg-surface); border:1px solid var(--border); border-radius:12px; padding:12px; }
+.lr-figures h3 { font-size:.95rem; margin:0; }
+.lr-figures svg { width:100%; font-size:13px; font-variant-numeric:tabular-nums; }
+.lr-figures figcaption { color:var(--text-muted); font-size:.84rem; line-height:1.55; overflow-wrap:anywhere; margin-top:8px; }
+.lr-figures b { color:var(--text-main); }

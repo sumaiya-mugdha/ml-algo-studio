@@ -1,5 +1,5 @@
 /* ============================================================================
-   ML Algo Studio — Interactive Lab Runner (Powers the 20 Additional Visualizers)
+   ML Algo Studio — Interactive Lab Runner (Powers the 17 Additional Visualizers)
    ============================================================================ */
 
 (function () {

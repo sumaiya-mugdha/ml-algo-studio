@@ -1,5 +1,5 @@
 /* ============================================================================
-   ML Algo Studio — Interactive Labs Part 1: Foundations & Regression (10 Labs)
+   ML Algo Studio — Interactive Labs Part 1: Foundations & Regression (8 Labs)
    ============================================================================ */
 
 (function () {
@@ -132,10 +132,10 @@
   }
 
   const LABS = {
-    /* 1. What Is a Model? */
+    /* 1. Equation of a Line */
     'what-is-a-model': {
       bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
-      hint: 'Adjust slope & intercept sliders to fit data · Click "+ Add Points" or adjust Sample Size',
+      hint: 'Move w to tilt the line. Move b to slide it up or down. The ring marks (0, b).',
       pointControls: { label: 'Data Points', addBatchLabel: '+ Add Points', resetLabel: 'Reset Points' },
       controls: [
         { id: 'w', label: 'Slope (w)', min: -2.5, max: 2.5, step: 0.05, value: 0.9 },
@@ -227,6 +227,11 @@
         ctx.lineTo(tx(4), ty(s.w * 4 + s.b));
         ctx.stroke();
 
+        ctx.beginPath();
+        ctx.arc(tx(0),ty(s.b),7,0,2*Math.PI);
+        ctx.stroke();
+        ctx.fillStyle=c.orange;
+        ctx.fillText('(0, '+Number(s.b.toFixed(2))+')',tx(0)+10,ty(s.b)-9);
         let sse = 0;
         let sumY = 0;
         for (const p of pts) {
@@ -252,7 +257,7 @@
         const r2 = ssTot > 0 ? 1 - (sse / ssTot) : null;
 
         ui.setMetrics([
-          { label: 'Equation', value: `ŷ = ${s.w.toFixed(2)}x + ${s.b.toFixed(2)}` },
+          { label: 'Equation', value: `ŷ = ${s.w.toFixed(2)}x ${s.b<0?"−":"+"} ${Math.abs(s.b).toFixed(2)}` },
           { label: 'SSE Loss', value: sse.toFixed(2) },
           { label: 'MSE Loss', value: mse.toFixed(3) },
           { label: 'R² Score', value: r2 === null ? 'No target spread' : r2.toFixed(3) },
@@ -264,130 +269,6 @@
     // Custom SVG experiments are mounted by labs.js, with no generic canvas controls.
     'loss-functions': { liveLesson:true },
     'gradient-descent': { liveLesson:true },
-
-    /* 4. Optimizers Race (SGD vs Momentum vs RMSProp vs Adam) */
-    'optimizers': {
-      bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
-      hint: 'Click anywhere on the surface to place starting position for the 4 optimizers',
-      pointControls: { label: 'Start Position', resetLabel: 'Reset Start' },
-      controls: [
-        { id: 'surface', label: 'Surface', type: 'select', value: 'ravine', options: [['ravine', 'Narrow Ravine'], ['saddle', 'Saddle Point']] },
-        { id: 'lr', label: 'Base LR (η)', min: 0.02, max: 0.35, step: 0.01, value: 0.10 },
-        { id: 'steps', label: 'Race Steps', min: 1, max: 60, step: 1, value: 35 }
-      ],
-      breakIt: {
-        label: 'Trap SGD on Saddle Point',
-        apply: (s) => {
-          s.surface = 'saddle';
-          s.lr = 0.06;
-          s.steps = 30;
-          delete s.startX;
-          delete s.startY;
-        },
-        note: 'Near a flat saddle point, plain gradient descent crawls while Momentum and Adam escape.'
-      },
-      onCanvasClick(s, pt) {
-        s.startX = Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100));
-        s.startY = Math.max(-3.8, Math.min(3.8, Math.round(pt.y * 100) / 100));
-      },
-      addPoint(s, pt) {
-        s.startX = Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100));
-        s.startY = Math.max(-3.8, Math.min(3.8, Math.round(pt.y * 100) / 100));
-      },
-      deletePoint(s) {
-        delete s.startX;
-        delete s.startY;
-      },
-      resetPoints(s) {
-        delete s.startX;
-        delete s.startY;
-        s.surface = 'ravine';
-        s.lr = 0.10;
-        s.steps = 35;
-      },
-      render(canvas, s, ui) {
-        const c = themeColors();
-        const { ctx, w, h } = setupCanvas(canvas);
-        const { tx, ty } = drawAxes(ctx, w, h, -4, 4, -4, 4, c);
-        const grad = (x, y) =>
-          s.surface === 'saddle'
-            ? [0.6 * x, -0.6 * y + 0.12 * y * y * y]
-            : [0.35 * x, 4.2 * y];
-
-        // Contour hints
-        for (let k = 1; k <= 8; k++) {
-          ctx.strokeStyle = c.grid;
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          if (s.surface === 'ravine') {
-            ctx.ellipse(tx(0), ty(0), (k * 0.55 / 8) * w, (k * 0.18 / 8) * h, 0, 0, Math.PI * 2);
-          } else {
-            ctx.arc(tx(0), ty(0), (k * 0.45 / 8) * w, 0, Math.PI * 2);
-          }
-          ctx.stroke();
-        }
-
-        const defaultStart = s.surface === 'saddle' ? { x: -2.4, y: 0.18 } : { x: -3.4, y: 2.2 };
-        const start = {
-          x: typeof s.startX === 'number' ? s.startX : defaultStart.x,
-          y: typeof s.startY === 'number' ? s.startY : defaultStart.y
-        };
-        const runners = [
-          { name: 'Gradient descent', color: c.red, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] },
-          { name: 'Momentum', color: c.orange, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] },
-          { name: 'RMSProp', color: c.blue, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] },
-          { name: 'Adam', color: c.green, x: start.x, y: start.y, vx: 0, vy: 0, sx: 0, sy: 0, pts: [{ ...start }] }
-        ];
-
-        for (let t = 1; t <= s.steps; t++) {
-          for (const r of runners) {
-            if (r.unstable) continue;
-            const [gx, gy] = grad(r.x, r.y);
-            if (r.name === 'Gradient descent') {
-              r.x -= s.lr * gx; r.y -= s.lr * gy;
-            } else if (r.name === 'Momentum') {
-              r.vx = 0.85 * r.vx - s.lr * gx;
-              r.vy = 0.85 * r.vy - s.lr * gy;
-              r.x += r.vx; r.y += r.vy;
-            } else if (r.name === 'RMSProp') {
-              r.sx = 0.9 * r.sx + 0.1 * gx * gx;
-              r.sy = 0.9 * r.sy + 0.1 * gy * gy;
-              r.x -= (s.lr * gx) / (Math.sqrt(r.sx) + 1e-6);
-              r.y -= (s.lr * gy) / (Math.sqrt(r.sy) + 1e-6);
-            } else {
-              r.vx = 0.9 * r.vx + 0.1 * gx;
-              r.vy = 0.9 * r.vy + 0.1 * gy;
-              r.sx = 0.99 * r.sx + 0.01 * gx * gx;
-              r.sy = 0.99 * r.sy + 0.01 * gy * gy;
-              const mx = r.vx / (1 - Math.pow(0.9, t));
-              const my = r.vy / (1 - Math.pow(0.9, t));
-              const vx = r.sx / (1 - Math.pow(0.99, t));
-              const vy = r.sy / (1 - Math.pow(0.99, t));
-              r.x -= (s.lr * mx) / (Math.sqrt(vx) + 1e-6);
-              r.y -= (s.lr * my) / (Math.sqrt(vy) + 1e-6);
-            }
-            if (!Number.isFinite(r.x+r.y) || Math.max(Math.abs(r.x),Math.abs(r.y))>1e6) {
-              r.unstable = true; continue;
-            }
-            r.pts.push({ x: r.x, y: r.y });
-          }
-        }
-
-        for (const r of runners) {
-          ctx.strokeStyle = r.color;
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          r.pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(tx(pt.x), ty(pt.y)) : ctx.lineTo(tx(pt.x), ty(pt.y))));
-          ctx.stroke();
-          ctx.fillStyle = r.color;
-          if (r.unstable) continue;
-          ctx.beginPath(); ctx.arc(tx(r.x), ty(r.y), 5.5, 0, Math.PI * 2); ctx.fill();
-        }
-        ui.setMetrics(
-          runners.map((r) => ({ label: r.name, value: r.unstable ? 'Diverged' : `(${r.x.toFixed(2)}, ${r.y.toFixed(2)})` }))
-        );
-      }
-    },
 
     /* 5. Overfitting & Underfitting */
     'overfitting-underfitting': {
@@ -1035,120 +916,7 @@
       }
     },
 
-    /* 10. Elastic Net */
-    'elastic-net': {
-      bounds: { xMin: -3.8, xMax: 3.8, yMin: -3.8, yMax: 3.8 },
-      hint: 'Adjust L1 Ratio to morph between Diamond (Lasso) and Circle (Ridge) · Drag OLS point',
-      pointControls: { label: 'Target & Constraint', resetLabel: 'Reset OLS' },
-      controls: [
-        { id: 'ratio', label: 'L1 Ratio (α: 0=Ridge, 1=Lasso)', min: 0, max: 1, step: 0.05, value: 0.5 },
-        { id: 'lambda', label: 'Penalty Strength (λ)', min: 0, max: 3, step: 0.1, value: 1.0 },
-        { id: 'corr', label: 'Feature Correlation (ρ)', min: -0.8, max: 0.8, step: 0.1, value: 0.3 }
-      ],
-      breakIt: {
-        label: 'Over-penalize both norms',
-        apply: (s) => {
-          s.ratio = 0.7;
-          s.lambda = 2.4;
-          delete s.olsX;
-          delete s.olsY;
-        },
-        note: 'Inspect which weights reach zero and which only shrink.'
-      },
-      findDraggable(s, pt, toPx, mouse) {
-        const olsX = typeof s.olsX === 'number' ? s.olsX : 2.2;
-        const olsY = typeof s.olsY === 'number' ? s.olsY : 1.0;
-        const pos = toPx(olsX, olsY);
-        const d = Math.hypot(pos.px - mouse.px, pos.py - mouse.py);
-        if (d <= 22) return { type: 'ols', x: olsX, y: olsY };
-        return null;
-      },
-      onDrag(s, handle, pt) {
-        s.olsX = Math.max(-3.5, Math.min(3.5, Math.round(pt.x * 100) / 100));
-        s.olsY = Math.max(-3.5, Math.min(3.5, Math.round(pt.y * 100) / 100));
-      },
-      onControlChange(s, cid, val) {
-        if (cid === 'ratio') s.ratio = Number(val);
-        if (cid === 'lambda') s.lambda = Number(val);
-      },
-      addPoint(s, pt) {
-        s.olsX = Math.max(-3.5, Math.min(3.5, Math.round(pt.x * 100) / 100));
-        s.olsY = Math.max(-3.5, Math.min(3.5, Math.round(pt.y * 100) / 100));
-      },
-      deletePoint(s) {
-        delete s.olsX;
-        delete s.olsY;
-      },
-      resetPoints(s) {
-        delete s.olsX;
-        delete s.olsY;
-        s.corr = 0.3;
-        s.ratio = 0.5;
-        s.lambda = 1.0;
-      },
-      render(canvas, s, ui) {
-        const c = themeColors();
-        const { ctx, w, h } = setupCanvas(canvas);
-        const { tx, ty } = drawAxes(ctx, w, h, -3.8, 3.8, -3.8, 3.8, c);
 
-        const olsW1 = typeof s.olsX === 'number' ? s.olsX : 2.2;
-        const olsW2 = typeof s.olsY === 'number' ? s.olsY : 1.0;
-        const ratio = typeof s.ratio === 'number' ? s.ratio : 0.5;
-        const lam = typeof s.lambda === 'number' ? s.lambda : 1.0;
-
-        const corr = s.corr ?? 0.3;
-        const [w1,w2]=regularize(olsW1,olsW2,corr,lam,ratio);
-        const budget = ratio*(Math.abs(w1)+Math.abs(w2))+(1-ratio)*(w1*w1+w2*w2)/2;
-
-        // Draw loss ellipses around OLS
-        for (let k = 1; k <= 6; k++) {
-          ctx.strokeStyle = c.dark ? 'rgba(148,163,184,0.28)' : 'rgba(100,116,139,0.28)';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          contour(ctx,tx,ty,olsW1,olsW2,corr,k*0.45);
-          ctx.stroke();
-        }
-
-        // Draw hybrid elastic net contour boundary
-        ctx.fillStyle = c.dark ? 'rgba(167,139,250,0.16)' : 'rgba(124,58,237,0.12)';
-        ctx.strokeStyle = c.purple;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        for (let i = 0; i <= 120; i++) {
-          const ang = (i / 120) * Math.PI * 2;
-          const ca = Math.cos(ang), sa = Math.sin(ang);
-          // Solve (1 - ratio)*r^2 + ratio*(|ca|+|sa|)*r - budget = 0
-          const A = (1 - ratio)/2;
-          const B = ratio * (Math.abs(ca) + Math.abs(sa));
-          const r = A < 1e-4 ? budget / B : (-B + Math.sqrt(B * B + 4 * A * budget)) / (2 * A);
-          const px = tx(r * ca), py = ty(r * sa);
-          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-        }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-
-        // OLS dot with draggable ring
-        ctx.strokeStyle = c.red;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.arc(tx(olsW1), ty(olsW2), 9, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = c.red;
-        ctx.beginPath(); ctx.arc(tx(olsW1), ty(olsW2), 5.5, 0, Math.PI * 2); ctx.fill();
-
-        // Elastic Net point
-        ctx.fillStyle = c.purple;
-        ctx.beginPath(); ctx.arc(tx(w1), ty(w2), 6.5, 0, Math.PI * 2); ctx.fill();
-
-        const activeCount = (w1 !== 0 ? 1 : 0) + (w2 !== 0 ? 1 : 0);
-
-        ui.setMetrics([
-          { label: 'Penalty Blend', value: `${Math.round(ratio * 100)}% L1 / ${Math.round((1 - ratio) * 100)}% L2` },
-          { label: 'Elastic w₁', value: w1 === 0 ? '0.00 (Pruned)' : w1.toFixed(2) },
-          { label: 'Elastic w₂', value: w2 === 0 ? '0.00 (Pruned)' : w2.toFixed(2) },
-          { label: 'Active Features', value: `${activeCount}/2 non-zero` },
-          {label:'L1 contribution',value:(lam*ratio*(Math.abs(w1)+Math.abs(w2))).toFixed(4)},
-          {label:'L2 contribution',value:(lam*(1-ratio)*(w1*w1+w2*w2)/2).toFixed(4)}
-        ]);
-      }
-    }
   };
 
   window.MLLabsRegistry = Object.assign(window.MLLabsRegistry || {}, LABS);
