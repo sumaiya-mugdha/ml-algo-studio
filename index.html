@@ -79,7 +79,8 @@
       <h1>Choose your experiment</h1>
       <p>Pick one algorithm or compare two classifiers on the same dataset.</p>
       <div id="studioChoices"></div>
-      <button id="beginStudio" class="btn btn-primary" disabled>Start</button>
+      <div class="choice-actions"><span role="status" id="pairNote"></span>
+        <button id="beginStudio" class="btn btn-primary" disabled>Start</button></div>
     </section>
     <div id="workspace">
     <div class="studio-subbar">
@@ -251,9 +252,8 @@
       </aside>
     </main>
 
-    <div class="studio-path-nav hidden" id="studioPathNav" aria-label="Prerequisites and next algorithms"></div>
-
     <section class="education-section" id="educationSection" aria-label="Algorithm Theory &amp; Reference Guide"></section>
+    <div class="studio-path-nav hidden" id="studioPathNav" aria-label="Prerequisites and next algorithms"></div>
   </div>
 
   </div>
@@ -311,6 +311,7 @@
   <script src="js/thumbnails.js"></script>
   <script src="js/labs_foundations.js"></script>
   <script src="js/labs_advanced.js"></script>
+  <script src="js/experiments.js"></script>
   <script src="js/labs.js"></script>
   <script src="js/dataset.js"></script>
   <script src="js/evaluation.js"></script>

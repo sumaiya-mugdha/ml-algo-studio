@@ -11,7 +11,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.tree import DecisionTreeClassifier
 
-app = FastAPI(title="ML Algo Studio", version="1.5.0")
+app = FastAPI(title="ML Algo Studio", version="1.6.0")
 root = Path(__file__).parent
 for folder in ("js", "css"):
     app.mount("/" + folder, StaticFiles(directory=root / folder))
