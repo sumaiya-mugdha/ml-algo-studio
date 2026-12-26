@@ -1,5 +1,5 @@
 /* ============================================================================
-   ML Algo Studio — Editorial Portal Theme (Light/Dark + Soft/Flat Toggle)
+   ML Algo Studio — Editorial Portal Theme (Light and Dark)
    ============================================================================ */
 
 :root {
@@ -69,15 +69,6 @@
   --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.65);
   --header-bg: rgba(19, 23, 32, 0.86);
   --modal-backdrop: rgba(0, 0, 0, 0.72);
-}
-
-:root[data-surface="flat"] {
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-  --header-bg: var(--bg-surface);
-  --header-blur: none;
-  --modal-blur: none;
 }
 
 .canvas-card,
@@ -1212,3 +1203,40 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+#view-path a, .path-teaser-step, .path-item-title { text-decoration: none; }
+:root[data-theme="dark"] :is(.search-trigger,.search-modal-input,.gallery-search-input) {
+  color: #cbd5e1;
+  text-shadow: none;
+  box-shadow: none;
+}
+.stage-dialog {
+  background: var(--bg-surface);
+  color: var(--text-main);
+  width: min(92vw, 32rem);
+  max-height: 80dvh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.stage-dialog::backdrop { background: rgba(15,23,42,.46); backdrop-filter: blur(5px); }
+.stage-dialog section { padding: 1.3rem; }
+.stage-dialog form { float: right; }
+.stage-dialog h2 { margin: 0 3rem 1.2rem 0; }
+.stage-dialog button.path-item-btn { width: 100%; margin-top: .5rem; text-align: left; color: inherit; cursor: pointer; }
+#studioChooser { padding-block: 3rem; max-width: 960px; }
+#studioChoices { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,225px),1fr)); margin: 1.5rem 0; }
+#studioChoices .btn { white-space: normal; min-height: 4rem; }
+#studioChoices [aria-pressed=true] { background: var(--accent-tint); color: var(--accent); border-color: currentColor; }
+#studioChooser button:disabled { opacity: .45; cursor: default; }
+.home-headline { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .home-cta-row, .toolbar-group { flex-wrap: wrap; }
+  .home-headline { font-size: clamp(2rem,8vw,3rem); }
+  .path-item-btn, .metric-value, #classMap { overflow-wrap: anywhere; }
+  .lab-controls-col, .path-stage-card { min-width: 0; }
+}
+.descent-track { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .8rem 1rem; font-size: .85rem; }
+.descent-track output { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.descent-track input { width: 100%; flex-basis: 100%; accent-color: var(--accent); }
+#workspace[hidden], #studioChooser[hidden], #evaluation[hidden] { display: none; }
