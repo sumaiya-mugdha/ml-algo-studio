@@ -89,23 +89,6 @@
     const box=el.querySelector('svg').getBoundingClientRect();
     return [(e.clientX-box.left)*500/box.width,(e.clientY-box.top)*500/box.width];
   }
-  function code(el,examples) {
-    el.innerHTML='<div class="xl-actions"><h2>Try it in Python</h2>'+button('xlLoop','Loops')+button('xlNumpy','NumPy')+button('xlCopy','Copy')+'</div><pre></pre><small role="status"></small>';
-    const pre=el.querySelector('pre'),note=el.querySelector('small');
-    const toggle=i=>{
-      pre.textContent=examples[i];
-      note.textContent='Example function · pass your own inputs';
-      ['#xlLoop','#xlNumpy'].forEach((id,k)=>el.querySelector(id).setAttribute('aria-pressed',String(i===k)));
-    };
-    el.querySelector('#xlLoop').onclick=()=>toggle(0);
-    el.querySelector('#xlNumpy').onclick=()=>toggle(1);
-    el.querySelector('#xlCopy').onclick=async()=>{
-      try {await navigator.clipboard.writeText(pre.textContent);note.textContent='Copied';}
-      catch {note.textContent='Select the code to copy it manually.';}
-    };
-    toggle(0);
-  }
-
   function loss(el) {
     el.innerHTML=`
       <section class="xl-card">
@@ -120,8 +103,6 @@
         <div class="xl-actions">${button('xlAdd','Add point')}${button('xlEdit','Update')}${button('xlDelete','Delete')}</div>
         <div id="xlError" role="alert"></div><p id="xlCalc"></p></div></div>
         <div id="xlSummary" class="xl-strip" role="status"></div>
-        ${table(['ID','x','y','Prediction','Error','Absolute','Squared','z','Flag'],'xlRows')}
-        <p>Each row contributes one error. MAE = sum of absolute errors / n. MSE = sum of squared errors / n. Squaring gives large misses more weight.</p>
       </section>
       <section class="xl-card"><div class="xl-actions"><h2>Which points stand out?</h2>
         <label>Inspect<select id="xlMeasure"><option>Signed errors</option><option>Original y values</option></select></label></div>
@@ -129,7 +110,9 @@
         <div class="xl-grid"><div><h3>Population z-score</h3><div id="xlZ"></div><p id="xlStats"></p></div>
         <div><h3>Interquartile range</h3><div id="xlBox"></div><p id="xlFences"></p></div></div>
         <p>Click a dot in either chart to find its row. A flag is a reason to look closer. It never removes data.</p>
-      </section><section class="xl-card" id="xlCode"></section>`;
+        ${table(['ID','x','y','Prediction','Error','Absolute','Squared','z','Flag'],'xlRows')}
+        <p>Each row contributes one error. MAE = sum of absolute errors / n. MSE = sum of squared errors / n. Squaring gives large misses more weight.</p>
+      </section>`;
     const $=id=>el.querySelector('#xl'+id);
     let points,selected,next,scale,drag,compare;
     $('Compare').onclick=()=>{compare=!compare;render();};
@@ -162,6 +145,8 @@
       if (!valid('W','B')) return;
       const w=+$('W').value,b=+$('B').value;
       const d=analyze(points,w,b,$('Measure').selectedIndex===1);
+      window.LiveResults?.run(document.getElementById('labResults'),'loss-functions',points,
+        {w,b,ids:points.map(pt=>pt.id),raw:$('Measure').selectedIndex===1},{},points.findIndex(q=>q.id===selected),j=>select(points[j].id));
       const p=d.rows.find(r=>r.id===selected);
       $('Edit').disabled=$('Delete').disabled=!p;
       $('Count').textContent=points.length+' points';
@@ -252,23 +237,6 @@
       [drag.x,drag.y]=location(e);select(drag.id,false);
     };
     plot.onlostpointercapture=()=>{drag=null;render();};
-    code($('Code'),[`def errors(points, w, b):
-    if not len(points):
-        return None, None
-    absolute = squared = 0
-    for x, y in points:
-        e = y - (w*x + b)
-        absolute += abs(e)
-        squared += e*e
-    return absolute/len(points), squared/len(points)`,
-    `import numpy as np
-
-def errors(points, w, b):
-    if not len(points):
-        return None, None
-    x, y = np.asarray(points, dtype=float).T
-    e = y - (w*x + b)
-    return np.abs(e).mean(), (e**2).mean()`]);
     reset();
   }
   function gradient(el) {
@@ -294,7 +262,7 @@ def errors(points, w, b):
         <p>Choose a row or a position on the chart to return to a step. Changing the rate keeps the past and replaces future steps.</p>
         <div id="xlHistory"></div>
         ${table(['Step','η used','w','b','J'],'xlRows')}
-      </section><section id="xlCode" class="xl-card"></section>`;
+      </section>`;
     const $=id=>el.querySelector('#xl'+id);
     let history=[descent(-3.2,2.6)],i=0,timer,radius=4;
     const current=()=>history[i];
@@ -345,6 +313,8 @@ def errors(points, w, b):
     function draw(){
       const steps=history.slice(0,i+1),p=current(),state=status(steps);
       const rate=+$('Rate').value,valid=$('Rate').checkValidity();
+      window.LiveResults?.run(document.getElementById('labResults'),'gradient-descent',[],
+        {w:steps[0].w,b:steps[0].b,rates:history.slice(1).map(t=>t.rate)},{},i,j=>{pause();seek(j);});
       const future=advance(p,rate);
       const overflow=!Number.isFinite(future.j)||future.j>1e12;
       $('State').textContent=state;
@@ -416,27 +386,19 @@ def errors(points, w, b):
       $('Play').textContent='Pause';
       timer=setInterval(()=>seek(i+1),+$('Speed').value);
     };
-    code($('Code'),[`def step(w, b, rate):
-    updated = []
-    for value, slope in [(w, w), (b, 3.6*b)]:
-        updated.append(value - rate*slope)
-    return tuple(updated)`,
-    `import numpy as np
-
-def step(w, b, rate):
-    point = np.array([w, b], dtype=float)
-    gradient = point * np.array([1, 3.6])
-    return tuple(point - rate*gradient)`]);
     draw();
     return pause;
   }
 
   function mount(host,id,meta,nav){
     const isLoss=id==='loss-functions';
-    host.innerHTML='<div class="lab-shell live-lesson"><a href="#studio">← Studio</a><h1 class="page-title">'+meta.title+
-      '</h1><div id="experiment"></div><footer class="xl-footer"><div>Prerequisites '+(nav(meta.prerequisites,'←')||'Start here')+
+    host.innerHTML='<div class="lab-shell"><div class="live-lesson"><a href="#studio">← Studio</a><h1 class="page-title">'+meta.title+
+      '</h1><div id="experiment"></div></div><section class="live-results" id="labResults" aria-label="Live Python calculations"></section><section class="education-section" id="labEducationSection" aria-label="Theory and Python"></section><footer class="xl-footer"><div>Prerequisites '+(nav(meta.prerequisites,'←')||'Start here')+
       '</div><div>Next '+(nav(meta.next,'→')||'<a href="#visualizations">Gallery</a>')+'</div></footer></div>';
-    return (isLoss?loss:gradient)(host.querySelector('#experiment'));
+    const cleanup=(isLoss?loss:gradient)(host.querySelector('#experiment'));
+    const fallback=host.querySelector('#xlRows').closest('.xl-scroll');
+    fallback.before?.(host.querySelector('#labResults'));
+    return cleanup;
   }
   const api={fits,analyze,descent,advance,status,mount};
   if(typeof module!=='undefined') module.exports=api;

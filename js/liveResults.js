@@ -1,0 +1,155 @@
+// One request represents one complete experiment. Never display mixed revisions.
+(function () {
+  const pending = new WeakMap();
+  const format = n => typeof n !== 'number' ? String(n ?? '—') :
+    n !== 0 && (Math.abs(n)<.0001 || Math.abs(n)>=1e5) ? n.toExponential(3) : String(+n.toFixed(5));
+  const esc = value => format(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const name = key => esc(key).replaceAll('_',' ');
+  const pairs = pts => pts.map(pt=>[pt.x,pt.y]);
+
+  function plot(result, axes, color) {
+    const [x,y]=axes.map(key=>result.columns.indexOf(key));
+    const dots=result.rows.map((row,i)=>[row[x],row[y],i]).filter(([a,b])=>Number.isFinite(a)&&Number.isFinite(b));
+    const range=j=>{
+      const values=dots.map(d=>d[j]);
+      const low=Math.min(...values), high=Math.max(...values);
+      return high===low?[low-1,high+1]:[low,high];
+    };
+    if(!dots.length)return '<figure>No defined values yet.</figure>';
+    const [left,right]=range(0),[bottom,top]=range(1);
+    const X=a=>74+306*(a-left)/(right-left), Y=b=>172-146*(b-bottom)/(top-bottom);
+    const label=(a,b,t,anchor='middle')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'">'+esc(t)+'</text>';
+    let svg='';
+    for(const tick of [0,.5,1]){
+      const b=bottom+(top-bottom)*tick;
+      svg+='<path d="M74 '+Y(b)+'h306" stroke="var(--border)"/>'+label(64,Y(b)+4,+b.toPrecision(3),'end');
+    }
+    if(bottom<0&&top>0)svg+='<path d="M74 '+Y(0)+'h306" stroke="currentColor" stroke-dasharray="4 4"/>';
+    svg+=label(74,194,left,'start')+label(380,194,right,'end')+label(227,214,name(axes[0]));
+    svg+=dots.map(([a,b,i])=>'<circle data-index="'+i+'" cx="'+X(a)+'" cy="'+Y(b)+'" r="4" fill="'+color+'"><title>Row '+(i+1)+' · '+format(a)+', '+format(b)+'</title></circle>').join('');
+    const heading=name(axes[1])+' by '+name(axes[0]);
+    return '<figure><figcaption>'+heading+'</figcaption><svg viewBox="0 0 408 224" role="img" aria-label="'+heading+'">'+svg+'</svg></figure>';
+  }
+
+  function display(host, result, focus, onSelect) {
+    const {columns,rows,plots}=result;
+    const previous=host.querySelector('.xl-scroll');
+    const scroll=previous?.scrollTop||0;
+    const active=host.contains(document.activeElement);
+    const html=rows.map((row,i)=>'<tr data-index="'+i+'"><td><button type="button" aria-label="Select row '+(i+1)+'">'+(i+1)+'</button></td>'+
+      row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
+    host.innerHTML='<div class="live-heading"><h2>Explore the numbers</h2><span>Python · FastAPI</span></div>'+
+      '<p>'+esc(result.title)+'</p><div class="live-plots">'+plot(result,plots[0],'var(--accent)')+plot(result,plots[1],'var(--success)')+
+      '</div><p class="live-selected"></p><div class="xl-scroll" tabindex="0"><table><thead><tr><th>Row</th>'+
+      columns.map(c=>'<th>'+name(c)+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div>';
+    const area=host.querySelector('.xl-scroll');
+    area.scrollTop=scroll;
+    function select(i, jump) {
+      host.selected=i;
+      host.querySelectorAll('[data-index]').forEach(node=>{
+        const chosen=Number(node.dataset.index)===i;
+        if(node.tagName==='TR')node.setAttribute('aria-selected',String(chosen));
+        else node.classList.toggle('marked',chosen);
+      });
+      host.querySelector('.live-selected').textContent='Row '+(i+1)+' · '+rows[i].map((v,k)=>columns[k].replaceAll('_',' ')+' '+format(v)).join('   ·   ');
+      const row=area.querySelectorAll('tbody tr')[i];
+      if(jump || focus!=null || host.dataset.lesson==='logistic_reg') area.scrollTop=row.offsetTop-area.clientHeight/2;
+      if(active && !jump)row.querySelector('button').focus({preventScroll:true});
+    }
+    host.pickRow=i=>{if(rows[i])select(i,true);};
+    if(rows.length)select(Math.max(0,Math.min(focus??host.selected??0,rows.length-1)),false);
+    host.onclick=e=>{
+      const item=e.target.closest('[data-index]');
+      if(!item)return;
+      const i=Number(item.dataset.index);
+      select(i,item.tagName!=='TR');
+      onSelect?.(i);
+    };
+  }
+
+  function run(host,topic,points,params,model={},focus,onSelect,after) {
+    if(!host || host.closest('.portal-view.hidden, [hidden]'))return;
+    const old=pending.get(host);
+    clearTimeout(old?.timer);
+    old?.controller.abort();
+    const request={controller:new AbortController()};
+    pending.set(host,request);
+    if(host.dataset.lesson!==topic) {
+      host.dataset.lesson=topic;
+      host.selected=0;
+      host.textContent='';
+    }
+    const payload={points:pairs(points),params,model:model||{}};
+    const body=JSON.stringify(payload);
+    host.payload=body;
+    host.refreshCode?.();
+    host.setAttribute('aria-busy','true');
+    host.onclick=null;
+    host.pickRow=null;
+    if(!host.firstChild)host.textContent='Calculating…';
+    request.timer=setTimeout(async()=>{
+      try {
+        const reply=await fetch('/lessons/'+topic,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:request.controller.signal});
+        if(reply.status>=500){
+          if(pending.get(host)===request)host.textContent='Python could not calculate these results. Check the server log and retry.';
+          return;
+        }
+        if(!reply.headers.get('content-type')?.includes('application/json'))throw Error();
+        const result=await reply.json();
+        if(!host.isConnected || pending.get(host)!==request)return;
+        if(!reply.ok){
+          host.textContent=typeof result.detail==='string'?result.detail:'Check the inputs.';
+          return;
+        }
+        display(host,result,focus,onSelect);
+        after?.(result);
+      } catch(e) {
+        if(request.controller.signal.aborted)return;
+        host.innerHTML='<p>Live Python results need the FastAPI server. Run <code>python -m uvicorn api:app</code> in the project folder and open <a href="http://127.0.0.1:8000/">localhost:8000</a>.</p>';
+      } finally {
+        if(pending.get(host)===request)host.removeAttribute('aria-busy');
+      }
+    },45);
+  }
+
+  function lab(id,s,def){
+    const params=Object.fromEntries((def.controls||[]).map(c=>[c.id,s[c.id]]));
+    let points=s.points||s.trainPoints||[], model={}, after;
+    if(id==='what-is-a-model')model={w:s.w,b:s.b};
+    if(id==='overfitting-underfitting')params.validation=pairs(s.valPoints||[]);
+    if(id==='bias-variance')params.samples=s.trainingSets;
+    if(id==='ridge-regression'||id==='lasso-regression'){
+      params.lasso=id==='lasso-regression';
+      params.a=s.olsX??(params.lasso?2.3:2.2);
+      params.b=s.olsY??(params.lasso ? .9 : 1.4);
+    }
+    if(id==='decision-boundaries'){
+      const split=MLAlgorithms.splitArena(points);
+      points=split.train;
+      params.test=split.test.map(t=>[t.x,t.y,t.label]);
+      model=s.fittedTree;
+    }
+    if(id==='kernel-trick'||id==='perceptron')points=s.displayRows;
+    if(id==='attention'){params.tokens=s.tokens;params.scores=s.scores;}
+    if(id==='t-sne'){
+      params.extraClusters=s.extraClusters||0;
+      after=result=>def.drawEmbedding?.(document.getElementById('labCanvas'),s,result);
+    }
+    if(points.length && (points[0].label!=null||points[0].yTrue!=null))params.labels=points.map(q=>q.label??q.yTrue);
+    run(document.getElementById('labResults'),id,points,params,model,null,null,after);
+  }
+
+  function studio(state,model){
+    const params={...state.params,labels:state.points.map(pt=>pt.label??0),
+      query:[state.probePoint?.x??0,state.probePoint?.y??0]};
+    const host=document.getElementById('studioResults');
+    const picker=state.algo==='logistic_reg' && document.getElementById('logisticExample');
+    if(picker)picker.oninput=()=>{ if(picker.value!=='probe')host.selected=+picker.value; };
+    const select=picker ? i=>{ picker.value=String(i); picker.onchange(); } : null;
+    if(picker && picker.value!=='probe')host.selected=Number(picker.value)||0;
+    const compact={...model};
+    for(const key of ['lossHistory','accHistory','trails','supportIndices','assignments','accuracies'])delete compact[key];
+    run(host,state.algo,state.points,params,compact,null,select);
+  }
+  window.LiveResults={run,lab,studio};
+})();

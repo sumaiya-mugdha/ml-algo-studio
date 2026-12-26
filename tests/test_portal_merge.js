@@ -100,7 +100,7 @@ const liveLabAlgosToTest = [
   'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression',
   'decision-boundaries', 'kernel-trick',
   'adaboost',
-  'dbscan', 't-sne'
+  'dbscan', 't-sne', 'activation-functions', 'backpropagation', 'perceptron', 'attention'
 ];
 for (const fid of liveLabAlgosToTest) {
   const elements=new Map();
@@ -117,7 +117,7 @@ for (const fid of liveLabAlgosToTest) {
   let eduHtml = '';
   ctx.document.getElementById = (id) => {
     if (id === 'labRoot') return {
-      querySelector: () => host,
+      querySelector: sel => sel==="#experiment" ? host : host.querySelector(sel),
       set innerHTML(v) { rootHtml = v; },
       get innerHTML() { return rootHtml; },
       querySelectorAll: () => []
@@ -136,6 +136,8 @@ for (const fid of liveLabAlgosToTest) {
     };
   };
   ctx.window.MLLabRunner.openLab(fid);
+  assert(rootHtml.includes('id="labResults"'), fid);
+  assert(eduHtml.includes('edu-code-container') && eduHtml.includes('edu-faq-question'), fid);
   if(labs[fid].liveLesson){
     assert(rootHtml.includes('id="experiment"') && !rootHtml.includes('Break It'));
     const el=id=>host.querySelector('#xl'+id);

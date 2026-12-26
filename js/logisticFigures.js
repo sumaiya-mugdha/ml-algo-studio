@@ -71,7 +71,8 @@
       select.source=points;
       select.hasProbe=!!query;
     }
-    select.onchange=()=>{
+    select.onchange=event=>{
+      if(event && select.value!=='probe')document.getElementById('studioResults')?.pickRow?.(+select.value);
       select.chosen=select.value==='probe'?'probe':points[Number(select.value)];
       refresh();
     };

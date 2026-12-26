@@ -1255,14 +1255,17 @@
 
   function renderInternals() {
     const a = state.algo;
+    const updateResults=()=>window.LiveResults?.studio(state,getActiveModelObj(a,state.models));
     const card = els.internalsCard;
     if (a === 'logistic_reg') {
       card.classList.remove('hidden');
       els.internalsTitle.textContent='From a point to its prediction';
       els.internalsTabs.innerHTML='';
       window.LogisticFigures.render(els.internalsStage,state.points,state.models.logistic,state.probePoint);
+      updateResults();
       return;
     }
+    updateResults();
     if (a === 'knn' || a === 'naive_bayes') {
       card.classList.remove('hidden');
       els.internalsTabs.innerHTML='';
@@ -2015,7 +2018,7 @@
     renderDataControls();
     renderModelControls();
     renderBreakItControls();
-    if (typeof window.renderEducationSection === 'function') window.renderEducationSection(state.algo);
+    if (typeof window.renderEducationSection === 'function') window.renderEducationSection(state.algo,document.getElementById('educationSection'));
     renderStudioPathNav(state.algo);
     const crumb = document.getElementById('studioCrumbAlgo');
     if (crumb && meta) crumb.textContent = meta.name;
@@ -2199,6 +2202,7 @@
   };
   window.addEventListener('mlas:view-change', () => {
     if (state.running) stopAnimation();
+    if(els.canvas && !document.getElementById('view-studio').classList.contains('hidden'))renderInternals();
   });
   window.selectAlgo = selectAlgo;
   window.addEventListener('mlas:theme-change', () => {

@@ -8,6 +8,391 @@
   'use strict';
 
   const EDUCATION_DATA = {
+    'activation-functions': {
+      "id": "activation-functions",
+      "title": "Activation Functions",
+      "category": "Deep Learning",
+      "difficulty": "Intermediate",
+      "summary": "An activation changes a neuron’s output and determines how much gradient can pass through it.",
+      "prerequisites": [
+        "Functions",
+        "Derivatives"
+      ],
+      "math": {
+        "intro": "Move x across the graph. The height gives the output. The slope tells you how sensitive the output is to a small input change.",
+        "equations": [
+          {
+            "name": "Sigmoid",
+            "latex": "a=(1+e^{-x})^{-1},\\quad a^\\prime=a(1-a)",
+            "description": "The largest slope is 0.25 at zero.",
+            "canvasConnection": "Compare the middle with the flat tails."
+          },
+          {
+            "name": "Rectified linear unit",
+            "latex": "f(x)=\\max(0,x)",
+            "description": "Left slope zero, right slope one.",
+            "canvasConnection": "The derivative at the corner is undefined."
+          }
+        ],
+        "handTrace": {
+          "title": "Trace It by Hand",
+          "description": "Evaluate the sigmoid at zero.",
+          "points": [
+            "x = 0"
+          ],
+          "steps": [
+            {
+              "step": 1,
+              "heading": "Output",
+              "latex": "a=1/(1+1)=0.5"
+            },
+            {
+              "step": 2,
+              "heading": "Slope",
+              "latex": "a^\\prime=0.5(1-0.5)=0.25"
+            }
+          ]
+        }
+      },
+      "experiments": [
+        {
+          "title": "Saturation",
+          "setup": "Choose sigmoid and move x toward 7.",
+          "whatBreaks": "The output barely changes.",
+          "whyItBreaks": "The factor 1 − a approaches zero.",
+          "tag": "Try it"
+        },
+        {
+          "title": "Flat negative side",
+          "setup": "Select ReLU and move to −2.",
+          "whatBreaks": "Activation and slope are zero.",
+          "whyItBreaks": "The negative branch is constant. Compare leaky ReLU.",
+          "tag": "Try it"
+        }
+      ],
+      "faq": [
+        {
+          "q": "Why use a nonlinear function?",
+          "a": "A sequence of affine layers alone collapses to another affine layer."
+        },
+        {
+          "q": "What does a flat curve mean?",
+          "a": "The local slope is small, so only a small gradient passes through."
+        },
+        {
+          "q": "How does leaky ReLU help?",
+          "a": "Its negative side has a small positive slope instead of zero."
+        }
+      ],
+      "code": {
+        "filename": "activation_functions.py",
+        "snippet": "import numpy as np\n\ndef evaluate(x):\n    x = np.asarray(x, dtype=float)\n    a = np.exp(-np.logaddexp(0, -x))\n    sigmoid_slope = a * (1 - a)\n    relu = np.maximum(0, x)\n    relu_slope = np.where(x == 0, np.nan, (x > 0).astype(float))\n    return a, sigmoid_slope, relu, relu_slope\n\ncurves = evaluate([-2, 0, 2])"
+      },
+      "complexity": [
+        {
+          "stage": "Evaluate n inputs",
+          "time": "O(n)",
+          "space": "O(n)",
+          "notes": "Each input is independent."
+        },
+        {
+          "stage": "One slope",
+          "time": "O(1)",
+          "space": "O(1)",
+          "notes": "Reuse the activation."
+        }
+      ],
+      "related": []
+    },
+    'perceptron': {
+      "id": "perceptron",
+      "title": "Perceptron",
+      "category": "Deep Learning",
+      "difficulty": "Intermediate",
+      "summary": "Add weighted inputs and a bias, then choose a class by checking the sign.",
+      "prerequisites": [
+        "Linear scores",
+        "Binary labels"
+      ],
+      "math": {
+        "intro": "Weights turn the boundary and bias shifts it. Test whether one line can separate the labels of each gate.",
+        "equations": [
+          {
+            "name": "Linear score",
+            "latex": "z=w_1x_1+w_2x_2+b",
+            "description": "Positive terms raise the score.",
+            "canvasConnection": "The boundary lies at z = 0."
+          },
+          {
+            "name": "Threshold",
+            "latex": "\\hat y=\\mathbf{1}[z\\ge0]",
+            "description": "A tie predicts class 1.",
+            "canvasConnection": "Compare the target with each prediction."
+          }
+        ],
+        "handTrace": {
+          "title": "Trace It by Hand",
+          "description": "An AND gate needs both inputs.",
+          "points": [
+            "w = (1,1), b = −1.4"
+          ],
+          "steps": [
+            {
+              "step": 1,
+              "heading": "One input",
+              "latex": "1+0-1.4=-0.4"
+            },
+            {
+              "step": 2,
+              "heading": "Both inputs",
+              "latex": "1+1-1.4=0.6"
+            }
+          ]
+        }
+      },
+      "experiments": [
+        {
+          "title": "XOR",
+          "setup": "Choose XOR and adjust the weights.",
+          "whatBreaks": "One or more corners stay wrong.",
+          "whyItBreaks": "One line cannot separate both diagonals.",
+          "tag": "Try it"
+        },
+        {
+          "title": "Remove the inputs",
+          "setup": "Set both weights to zero.",
+          "whatBreaks": "Every point gets the same prediction.",
+          "whyItBreaks": "Only bias contributes.",
+          "tag": "Try it"
+        }
+      ],
+      "faq": [
+        {
+          "q": "What does bias do?",
+          "a": "It shifts the threshold without rotating the boundary."
+        },
+        {
+          "q": "Can one line solve XOR?",
+          "a": "No. Opposite corners share a label and their connecting segments cross."
+        },
+        {
+          "q": "Is the score a probability?",
+          "a": "No. It can be any real number."
+        }
+      ],
+      "code": {
+        "filename": "perceptron.py",
+        "snippet": "import numpy as np\n\ndef predict(X, w, b):\n    scores = np.asarray(X) @ w + b\n    return scores, (scores >= 0).astype(int)\n\ndef train_epoch(X, targets, w, b, rate):\n    w = np.array(w, dtype=float)\n    for x, target in zip(np.asarray(X), targets):\n        error = target - int(x @ w + b >= 0)\n        w += rate * error * x\n        b += rate * error\n    return w, b\n\nX = [[0,0], [0,1], [1,0], [1,1]]\nscores, labels = predict(X, [1,1], -1.4)"
+      },
+      "complexity": [
+        {
+          "stage": "One prediction",
+          "time": "O(d)",
+          "space": "O(1)",
+          "notes": "Sum d weighted inputs."
+        },
+        {
+          "stage": "One epoch",
+          "time": "O(nd)",
+          "space": "O(d)",
+          "notes": "Visit each row once."
+        }
+      ],
+      "related": []
+    },
+    'backpropagation': {
+      "id": "backpropagation",
+      "title": "Backpropagation",
+      "category": "Deep Learning",
+      "difficulty": "Intermediate",
+      "summary": "Follow the prediction forward and the effect of the error backward.",
+      "prerequisites": [
+        "Sigmoid",
+        "Chain rule"
+      ],
+      "math": {
+        "intro": "The first layer uses w₁. Later layers reuse w₂, so their contributions add up. The target is 0.9.",
+        "equations": [
+          {
+            "name": "Forward pass",
+            "latex": "a_i=\\sigma(w_i a_{i-1}),\\quad J=\\tfrac12(a_L-0.9)^2",
+            "description": "Save each output for the backward pass.",
+            "canvasConnection": "Compare successive layer outputs."
+          },
+          {
+            "name": "Backward pass",
+            "latex": "\\delta_i=\\frac{\\partial J}{\\partial a_i}a_i(1-a_i),\\quad \\frac{\\partial J}{\\partial w_i}=\\delta_i a_{i-1}",
+            "description": "Multiply local slopes using the chain rule.",
+            "canvasConnection": "Each row records one contribution, including repeated uses of w₂."
+          }
+        ],
+        "handTrace": {
+          "title": "Trace It by Hand",
+          "description": "A single layer with a zero weight.",
+          "points": [
+            "x = 1, w₁ = 0"
+          ],
+          "steps": [
+            {
+              "step": 1,
+              "heading": "Forward",
+              "latex": "a=0.5,\\quad J=0.08"
+            },
+            {
+              "step": 2,
+              "heading": "Backward",
+              "latex": "\\partial J/\\partial w_1=(-0.4)(0.25)(1)=-0.1"
+            }
+          ]
+        }
+      },
+      "experiments": [
+        {
+          "title": "More layers",
+          "setup": "Increase depth with weights near one.",
+          "whatBreaks": "Early layers receive smaller gradients.",
+          "whyItBreaks": "Each sigmoid derivative is at most one quarter.",
+          "tag": "Try it"
+        },
+        {
+          "title": "A zero link",
+          "setup": "Use two layers and set w₂ to zero.",
+          "whatBreaks": "The gradient reaching w₁ disappears.",
+          "whyItBreaks": "The backward signal is multiplied by w₂.",
+          "tag": "Try it"
+        }
+      ],
+      "faq": [
+        {
+          "q": "Why go backward?",
+          "a": "The derivative of the final loss is known first. Each earlier layer uses the result from its successor."
+        },
+        {
+          "q": "Why save activations?",
+          "a": "The sigmoid derivative uses its own output."
+        },
+        {
+          "q": "Does backpropagation change weights?",
+          "a": "It computes gradients. A separate update rule changes weights."
+        }
+      ],
+      "code": {
+        "filename": "backpropagation.py",
+        "snippet": "from math import exp\n\ndef forward_backward(x, w1, w2, depth, target=0.9):\n    weights = [w1] + [w2] * (depth - 1)\n    values = [x]\n    for w in weights:\n        values.append(1 / (1 + exp(-w * values[-1])))\n    grad = values[-1] - target\n    loss = 0.5 * grad**2\n    dw = [0.0] * depth\n    for i in reversed(range(depth)):\n        out = values[i + 1]\n        delta = grad * out * (1 - out)\n        dw[i] = delta * values[i]\n        grad = delta * weights[i]\n    return loss, dw[0], sum(dw[1:])\n\nloss, dw1, dw2 = forward_backward(1.2, 0.8, 1.0, 2)"
+      },
+      "complexity": [
+        {
+          "stage": "Forward",
+          "time": "O(L)",
+          "space": "O(L)",
+          "notes": "Store L scalar activations."
+        },
+        {
+          "stage": "Backward",
+          "time": "O(L)",
+          "space": "O(L)",
+          "notes": "One contribution per layer."
+        }
+      ],
+      "related": []
+    },
+    'attention': {
+      "id": "attention",
+      "title": "Attention & Transformers",
+      "category": "Deep Learning",
+      "difficulty": "Intermediate",
+      "summary": "One query assigns a normalized weight to each token in the sentence.",
+      "prerequisites": [
+        "Vectors",
+        "Probabilities"
+      ],
+      "math": {
+        "intro": "The eight score rows are illustrative examples. A trained transformer would learn projections that produce query and key vectors. The selected row is divided by temperature before normalization.",
+        "equations": [
+          {
+            "name": "Scores in a transformer",
+            "latex": "s_{ij}=q_i^\\top k_j/\\sqrt{d_k}",
+            "description": "Each score compares one query with a key.",
+            "canvasConnection": "The example supplies scores directly."
+          },
+          {
+            "name": "Stable softmax",
+            "latex": "a_j=\\frac{\\exp((s_j-\\max_k s_k)/T)}{\\sum_i\\exp((s_i-\\max_k s_k)/T)}",
+            "description": "Subtracting the maximum leaves the proportions unchanged.",
+            "canvasConnection": "The weights sum to one before rounding."
+          }
+        ],
+        "handTrace": {
+          "title": "Trace It by Hand",
+          "description": "Two tokens with the same score.",
+          "points": [
+            "scores = [2, 2], values = [1, 3]"
+          ],
+          "steps": [
+            {
+              "step": 1,
+              "heading": "Normalize",
+              "latex": "a=(1/2,1/2)"
+            },
+            {
+              "step": 2,
+              "heading": "Mix",
+              "latex": "o=0.5(1)+0.5(3)=2"
+            }
+          ]
+        }
+      },
+      "experiments": [
+        {
+          "title": "High temperature",
+          "setup": "Raise temperature to 15.",
+          "whatBreaks": "Differences in weight shrink.",
+          "whyItBreaks": "Dividing by a large number makes the scaled scores similar.",
+          "tag": "Try it"
+        },
+        {
+          "title": "Low temperature",
+          "setup": "Select it and reduce temperature.",
+          "whatBreaks": "The largest score dominates.",
+          "whyItBreaks": "Exponentiation magnifies the gap to the next score.",
+          "tag": "Try it"
+        }
+      ],
+      "faq": [
+        {
+          "q": "Are these learned scores?",
+          "a": "No. They illustrate what normalization does."
+        },
+        {
+          "q": "Why number the words?",
+          "a": "The same word can occur at two positions with different scores."
+        },
+        {
+          "q": "Does attention prove meaning?",
+          "a": "No. Weights describe one mixing operation. They do not explain an entire prediction."
+        }
+      ],
+      "code": {
+        "filename": "attention.py",
+        "snippet": "import numpy as np\n\ndef attend(scores, values, temperature=1.0):\n    if temperature <= 0:\n        raise ValueError(\"Temperature must be positive\")\n    scores = np.asarray(scores, float)\n    scaled = (scores - scores.max()) / temperature\n    weights = np.exp(scaled)\n    weights /= weights.sum()\n    output = weights @ np.asarray(values)\n    return weights, output\n\nscores = [0.2, 3.1, 0.9, 0.1, 1.0, 1.4, 0.8, 2.4]\n# Illustrative scalar values for the eight tokens\nweights, output = attend(scores, [1, 2, 0, 1, 3, 1, 0, 2])"
+      },
+      "complexity": [
+        {
+          "stage": "One query",
+          "time": "O(n)",
+          "space": "O(n)",
+          "notes": "Normalize n supplied scores."
+        },
+        {
+          "stage": "All score pairs",
+          "time": "O(n²d)",
+          "space": "O(n²)",
+          "notes": "Compare all pairs of d-dimensional vectors."
+        }
+      ],
+      "related": []
+    },
+
     linear_reg: {
       id: 'linear_reg',
       title: 'Linear Regression (OLS & Gradient Descent)',
@@ -2333,312 +2718,187 @@ if __name__ == "__main__":
     },
 
     'loss-functions': {
-      id: 'loss-functions',
-      title: 'Loss Functions (MSE vs. MAE)',
-      category: 'Foundations',
-      difficulty: 'Beginner',
-      summary: 'A loss function converts prediction errors into a single scalar penalty to be minimized. The choice between Mean Squared Error ($L_2$ / MSE) and Mean Absolute Error ($L_1$ / MAE) fundamentally dictates a model\'s sensitivity to extreme outliers and the mathematical behavior of its optimization landscape.',
-      prerequisites: [
-        'Prediction Residuals ($e_i = y_i - \\hat{y}_i$)',
-        'Absolute Value Function ($|x|$)',
-        'Derivative of Quadratic vs. Linear Penalties'
+      "id": "loss-functions",
+      "title": "Loss Functions",
+      "category": "Foundations",
+      "difficulty": "Beginner",
+      "summary": "How much did the line miss by? Measure the same predictions in two ways before changing the fit.",
+      "prerequisites": [
+        "Slope and intercept",
+        "Mean and quartiles"
       ],
-      math: {
-        intro: 'Loss functions define the objective landscape that optimization algorithms navigate. Minimizing Mean Squared Error aligns the model with the conditional mean $\\mathbb{E}[Y|X]$, whereas minimizing Mean Absolute Error aligns it with the conditional median.',
-        equations: [
+      "math": {
+        "intro": "Subtract each prediction from its observed value. Taking the absolute value prevents opposite misses from cancelling. Squaring gives larger misses more influence. Mean absolute error (MAE) is in the original units. Mean squared error (MSE) is in squared units.",
+        "equations": [
           {
-            name: 'Mean Squared Error (L2 / Quadratic Loss)',
-            latex: 'L_{\\text{MSE}}(y, \\hat{y}) = \\frac{1}{N} \\sum_{i=1}^{N} (y_i - \\hat{y}_i)^2',
-            description: 'Squares each residual. Doubling the distance quadruples the penalty, forcing the model to prioritize fitting distant outliers.',
-            canvasConnection: 'The blue residual bars scaling quadratically in height and area when MSE is selected.'
+            "name": "Signed error",
+            "latex": "e_i=y_i-(wx_i+b)",
+            "description": "Positive means the point lies above the line.",
+            "canvasConnection": "Select any point to see its observed and predicted heights."
           },
           {
-            name: 'Mean Absolute Error (L1 / Linear Loss)',
-            latex: 'L_{\\text{MAE}}(y, \\hat{y}) = \\frac{1}{N} \\sum_{i=1}^{N} |y_i - \\hat{y}_i|',
-            description: 'Takes absolute value of each residual. Penalties scale linearly, providing robust immunity against isolated data contamination.',
-            canvasConnection: 'The orange residual bars scaling with uniform linear proportionality when MAE is selected.'
+            "name": "Two averages",
+            "latex": "\\mathrm{MAE}=\\frac1n\\sum_i|e_i|,\\qquad \\mathrm{MSE}=\\frac1n\\sum_i e_i^2",
+            "description": "A miss of 4 contributes 4 to the first sum and 16 to the second.",
+            "canvasConnection": "The absolute and squared columns feed the two means."
           },
           {
-            name: 'Loss Gradient Dynamics',
-            latex: '\\frac{\\partial L_{\\text{MSE}}}{\\partial \\hat{y}_i} = -\\frac{2}{N}(y_i - \\hat{y}_i), \\quad \\frac{\\partial L_{\\text{MAE}}}{\\partial \\hat{y}_i} = -\\frac{1}{N}\\text{sign}(y_i - \\hat{y}_i)',
-            description: 'The MSE gradient scales proportionally with error size, whereas MAE produces a constant unit push $\\pm 1$ regardless of outlier distance.',
-            canvasConnection: 'The dynamic loss comparison bar charts showing MSE soaring exponentially as the outlier moves.'
+            "name": "Population z-score",
+            "latex": "\\mu=\\frac1n\\sum_i v_i,\\quad \\sigma^2=\\frac1n\\sum_i(v_i-\\mu)^2,\\quad z_i=\\frac{v_i-\\mu}{\\sigma}",
+            "description": "Use either signed errors or raw y values for v. A score of 3 means three standard deviations above the mean.",
+            "canvasConnection": "The guides are measured from the current observations. No normal distribution is assumed."
+          },
+          {
+            "name": "Interquartile range",
+            "latex": "IQR=Q_3-Q_1,\\quad [Q_1-1.5IQR,\\ Q_3+1.5IQR]",
+            "description": "Interpolate at ranks (n − 1) × 0.25 and (n − 1) × 0.75. Only values strictly outside the fences are flagged.",
+            "canvasConnection": "Whiskers end at actual observations inside the fences."
           }
-        ],
-        handTrace: {
-          title: 'Trace It by Hand (Outlier Sensitivity: MSE vs. MAE Calculation)',
-          description: 'Given 4 observed targets $y = [2, 3, 4, 10]$ containing 1 extreme outlier ($y_4 = 10$) and a baseline prediction $\\hat{y} = 3$, let us compute MSE vs. MAE.',
-          points: [
-            'y_1 = 2 (inlier)',
-            'y_2 = 3 (inlier)',
-            'y_3 = 4 (inlier)',
-            'y_4 = 10 (extreme outlier)'
-          ],
-          steps: [
-            {
-              step: 'Step 1: Compute Individual Residuals',
-              heading: 'Calculate $e_i = y_i - \\hat{y}$ with baseline prediction $\\hat{y} = 3$',
-              latex: 'e_1 = 2 - 3 = -1, \\quad e_2 = 3 - 3 = 0, \\quad e_3 = 4 - 3 = +1, \\quad e_4 = 10 - 3 = +7'
-            },
-            {
-              step: 'Step 2: Compute Squared Residuals for MSE',
-              heading: 'Square residuals: notice how the outlier term $(+7)^2 = 49$ dominates',
-              latex: 'e_1^2 = (-1)^2 = 1, \\quad e_2^2 = 0^2 = 0, \\quad e_3^2 = 1^2 = 1, \\quad e_4^2 = 7^2 = 49'
-            },
-            {
-              step: 'Step 3: Calculate Mean Squared Error (MSE)',
-              heading: 'Sum squared terms and divide by $N=4$',
-              latex: 'L_{\\text{MSE}} = \\frac{1 + 0 + 1 + 49}{4} = \\frac{51}{4} = 12.75 \\quad (\\text{Outlier accounts for } \\frac{49}{51} \\approx 96.1\\% \\text{ of total loss!})'
-            },
-            {
-              step: 'Step 4: Calculate Mean Absolute Error (MAE)',
-              heading: 'Take absolute values $|e_i|$ and compute the average',
-              latex: '|e| = [1, 0, 1, 7] \\implies L_{\\text{MAE}} = \\frac{1 + 0 + 1 + 7}{4} = \\frac{9}{4} = 2.25 \\quad (\\text{Outlier contributes } \\frac{7}{9} \\approx 77.8\\%)'
-            }
-          ]
-        }
+        ]
       },
-      experiments: [
+      "experiments": [
         {
-          title: 'Extreme Outlier Drag (MSE Explosion)',
-          setup: 'Drag the Outlier Y Position slider from 1.8 to 10.0.',
-          whatBreaks: 'Under MSE, total loss spikes parabolically from ~1.2 to over 25.0, forcing any optimal fitted line to swivel heavily toward the outlier.',
-          whyItBreaks: 'Quadratic penalization $(10 - \\hat{y})^2$ squares the distance. MSE corresponds to maximum likelihood estimation under a Gaussian noise assumption, which assigns negligible probability to heavy-tailed outliers.'
+          "title": "One large miss",
+          "setup": "Set slope and intercept to zero. Use four zeros and one 10 as y values.",
+          "whatBreaks": "MAE is 2 and MSE is 20. Only IQR flags the 10.",
+          "whyItBreaks": "The mean is 2 and σ is 4. Add five zeros and z rises from 2 to 3. Both methods now flag it.",
+          "tag": "Try it"
         },
         {
-          title: 'Zero Gradient Discontinuity under MAE',
-          setup: 'Adjust predictions so they land exactly on target data points ($y_i = \\hat{y}_i$).',
-          whatBreaks: 'Standard gradient descent solvers oscillate back and forth across the optimum without settling into exact zero.',
-          whyItBreaks: 'The derivative of $|x|$ is discontinuous at $x = 0$ (jumping abruptly from $-1$ to $+1$). Optimizing MAE requires subgradient methods or smooth approximations like Huber Loss.'
+          "title": "Zero spread",
+          "setup": "Keep the line at zero and remove the 10.",
+          "whatBreaks": "A z-score cannot be calculated.",
+          "whyItBreaks": "All remaining errors are zero. Dividing by σ = 0 is undefined. The two losses are still zero.",
+          "tag": "Try it"
         }
       ],
-      code: {
-        filename: 'loss_functions.py',
-        snippet: `import numpy as np
-
-def compute_losses(y_true: np.ndarray, y_pred: np.ndarray):
-    residuals = y_true - y_pred
-    mse = np.mean(residuals ** 2)
-    mae = np.mean(np.abs(residuals))
-    rmse = np.sqrt(mse)
-    return {"residuals": residuals, "mse": mse, "mae": mae, "rmse": rmse}
-
-# Demonstrate Outlier Sensitivity
-if __name__ == "__main__":
-    y_normal = np.array([2.0, 3.0, 4.0, 3.5])
-    y_outlier = np.array([2.0, 3.0, 4.0, 10.0]) # 10.0 is an outlier
-    y_pred = np.full(4, 3.0)
-
-    clean_losses = compute_losses(y_normal, y_pred)
-    outlier_losses = compute_losses(y_outlier, y_pred)
-
-    print("--- Clean Dataset ---")
-    print(f"MSE: {clean_losses['mse']:.2f} | MAE: {clean_losses['mae']:.2f}")
-
-    print("\\n--- Dataset with Single Outlier ---")
-    print(f"MSE: {outlier_losses['mse']:.2f} (Exploded {outlier_losses['mse']/clean_losses['mse']:.1f}x)")
-    print(f"MAE: {outlier_losses['mae']:.2f} (Increased {outlier_losses['mae']/clean_losses['mae']:.1f}x)")`
+      "faq": [
+        {
+          "q": "Is a large y always an outlier?",
+          "a": "A high point on the line has zero error. Switching to raw y changes what you are testing."
+        },
+        {
+          "q": "Why can the flags disagree?",
+          "a": "The mean and standard deviation both respond to extreme values. Quartiles depend on ranks. For fewer than ten observations, the largest possible absolute population z-score is below three."
+        },
+        {
+          "q": "Should I delete flagged points?",
+          "a": "Check units and measurement quality first. A rare but genuine observation can be important."
+        }
+      ],
+      "code": {
+        "filename": "loss_functions.py",
+        "snippet": "from math import sqrt\n\ndef analyze(x, y, w, b, raw=False):\n    \"\"\"Return one record per observation and the two mean losses.\"\"\"\n    n = len(x)\n    if not n or len(y) != n:\n        raise ValueError(\"Supply matching, nonempty columns\")\n    prediction, errors = [], []\n    for i in range(n):\n        prediction.append(w * x[i] + b)\n        errors.append(y[i] - prediction[i])\n\n    values = y if raw else errors\n    mu = sum(values) / n\n    sigma = sqrt(sum((v - mu)**2 for v in values) / n)\n    ordered = sorted(values)\n\n    def percentile(fraction):\n        rank = (n - 1) * fraction\n        i = int(rank)\n        right = ordered[min(i + 1, n - 1)]\n        return ordered[i] + (rank - i) * (right - ordered[i])\n\n    q1, q3 = percentile(.25), percentile(.75)\n    width = 1.5 * (q3 - q1)\n    rows = []\n    for i, value in enumerate(values):\n        z = (value - mu) / sigma if sigma and ordered[0] != ordered[-1] else None\n        iqr_flag = value < q1 - width or value > q3 + width\n        z_flag = z is not None and abs(z) >= 3 - 1e-12\n        e = errors[i]\n        rows.append((prediction[i], e, abs(e), e**2, z, iqr_flag, z_flag))\n    mae = sum(abs(e) for e in errors) / n\n    mse = sum(e**2 for e in errors) / n\n    return rows, mae, mse\n\nrows, mae, mse = analyze(range(5), [0, 0, 0, 0, 10], 0, 0)",
+        "numpy": "import numpy as np\n\ndef analyze(x, y, w, b, raw=False):\n    x, y = np.asarray(x, float), np.asarray(y, float)\n    if x.ndim != 1 or x.shape != y.shape or not x.size:\n        raise ValueError(\"Supply matching, nonempty columns\")\n    prediction = w * x + b\n    error = y - prediction\n    values = y if raw else error\n    mu, sigma = values.mean(), values.std(ddof=0)\n    q1, q3 = np.percentile(values, [25, 75])\n    width = 1.5 * (q3 - q1)\n    iqr_flag = (values < q1 - width) | (values > q3 + width)\n    if np.ptp(values) == 0:\n        z, z_flag = [None] * len(x), np.zeros(len(x), dtype=bool)\n    else:\n        z = (values - mu) / sigma\n        z_flag = np.abs(z) >= 3 - 1e-12\n    rows = list(zip(prediction, error, abs(error), error**2, z, iqr_flag, z_flag))\n    return rows, abs(error).mean(), (error**2).mean()\n\nrows, mae, mse = analyze(range(5), [0, 0, 0, 0, 10], 0, 0)"
       },
-      complexity: [
+      "complexity": [
         {
-          stage: 'Loss Evaluation',
-          time: '$\\mathcal{O}(N)$',
-          space: '$\\mathcal{O}(1)$',
-          notes: 'Requires a single pass over $N$ observations to accumulate squared or absolute residuals.'
+          "stage": "Losses",
+          "time": "O(n)",
+          "space": "O(n)",
+          "notes": "Store one result per observation."
         },
         {
-          stage: 'Gradient Vector Computation',
-          time: '$\\mathcal{O}(N)$',
-          space: '$\\mathcal{O}(1)$',
-          notes: 'Element-wise subtraction and scaling for MSE; sign function evaluation for MAE.'
+          "stage": "Sorted quartiles",
+          "time": "O(n log n)",
+          "space": "O(n)",
+          "notes": "Reuse the sorted values for both ranks."
         }
       ],
-      faq: [
-        {
-          q: 'Why does minimizing MSE produce the mean while MAE produces the median?',
-          a: 'Taking the derivative of $\\sum (y_i - c)^2$ with respect to $c$ and setting to zero yields $\\sum -2(y_i - c) = 0 \\implies c = \\frac{1}{N}\\sum y_i$ (sample mean). Taking the subgradient of $\\sum |y_i - c|$ sets the number of points above $c$ equal to the number below $c$, which defines the sample median.'
-        },
-        {
-          q: 'What is Huber Loss and when should I use it?',
-          a: 'Huber loss is a hybrid that acts quadratically ($L_2$) for small errors $|e| \\le \\delta$ and linearly ($L_1$) for large errors $|e| > \\delta$. It provides both smooth differentiability at zero and robust resistance against severe outliers.'
-        },
-        {
-          q: 'Why can\'t we use Mean Absolute Error for training standard neural networks with OLS?',
-          a: 'MAE has a constant gradient magnitude of $\\pm 1$. Near the minimum, steps do not automatically shrink as they do with MSE, causing gradient descent to bounce across the minimum rather than smoothly converging.'
-        }
-      ],
-      related: [
-        {
-          id: 'what-is-a-model',
-          name: 'Equation of a Line',
-          badge: 'Prerequisite',
-          reason: 'Review the fundamentals of hypothesis functions, parameter weights, and residual errors.'
-        },
-        {
-          id: 'gradient-descent',
-          name: 'Gradient Descent',
-          badge: 'Optimization',
-          reason: 'See how loss derivatives steer parameter updates down 2D contour surfaces.'
-        },
-        {
-          id: 'linear-regression',
-          name: 'Linear Regression (Studio)',
-          badge: 'Studio Engine',
-          reason: 'Observe how ordinary least squares minimizes the sum of squared vertical residuals.'
-        }
-      ]
+      "related": [],
+      "liveTrace": true
     },
-
     'gradient-descent': {
-      id: 'gradient-descent',
-      title: 'Gradient Descent',
-      category: 'Foundations',
-      difficulty: 'Intermediate',
-      summary: 'Gradient Descent is the universal first-order optimization engine of machine learning. By evaluating the analytical gradient vector $\\nabla J(\\theta)$—which points along the direction of steepest loss ascent—the algorithm iteratively updates parameter weights in the exact opposite direction, stepping downhill toward local or global loss minima.',
-      prerequisites: [
-        'Partial Derivatives ($\\frac{\\partial J}{\\partial w}, \\frac{\\partial J}{\\partial b}$)',
-        'Gradient Vector ($\\nabla J$)',
-        'Learning Rate / Step Size ($\\alpha$)'
+      "id": "gradient-descent",
+      "title": "Gradient Descent",
+      "category": "Foundations",
+      "difficulty": "Beginner",
+      "summary": "The gradient points uphill. Subtract a fraction of it to try to reduce the loss.",
+      "prerequisites": [
+        "Partial derivatives",
+        "Loss Functions"
       ],
-      math: {
-        intro: 'On any continuously differentiable loss surface $J(\\theta)$, moving in the direction of the negative gradient $-\\nabla J(\\theta)$ guarantees a decrease in loss for an appropriately chosen learning rate $\\alpha > 0$.',
-        equations: [
+      "math": {
+        "intro": "The horizontal axes are two parameters, w and b. Height is the cost J. Each dot records one pair of parameters. A contour joins positions with the same cost.",
+        "equations": [
           {
-            name: 'Parameter Update Rule',
-            latex: '\\theta_{t+1} = \\theta_t - \\alpha \\nabla J(\\theta_t)',
-            description: 'Iteratively refines parameter vector $\\theta = [w, b]^T$ by subtracting the gradient scaled by step size $\\alpha$.',
-            canvasConnection: 'The trajectory path of dots stepping down the 2D contour bowl toward the global minimum.'
+            "name": "The surface in this lesson",
+            "latex": "J(w,b)=\\tfrac12w^2+1.8b^2",
+            "description": "Both terms are nonnegative. They vanish together only at the origin.",
+            "canvasConnection": "The green star marks the minimum on both views."
           },
           {
-            name: 'Quadratic Loss Surface',
-            latex: 'J(w, b) = c_1 (w - w^*)^2 + c_2 (b - b^*)^2',
-            description: 'Forms an elliptical valley centered at $(w^*, b^*)$. The eccentricity ratio $c_1/c_2$ defines the surface condition number.',
-            canvasConnection: 'The colored concentric elliptical level curves with the yellow star at $(w^*, b^*)$.'
+            "name": "Slope in each direction",
+            "latex": "\\nabla J=(w,\\ 3.6b)",
+            "description": "The surface curves more sharply along b. That coordinate responds faster to the same step size.",
+            "canvasConnection": "Compare the dw and db columns."
           },
           {
-            name: 'Analytical Gradient Vector',
-            latex: '\\nabla J(w, b) = \\begin{bmatrix} 2 c_1 (w - w^*) \\\\ 2 c_2 (b - b^*) \\end{bmatrix}',
-            description: 'The gradient vector is strictly orthogonal (perpendicular) to the contour level curve at every point in parameter space.',
-            canvasConnection: 'The step direction taken by each segment, aiming inward toward the valley center.'
+            "name": "Simultaneous update",
+            "latex": "w_{t+1}=(1-\\eta)w_t,\\qquad b_{t+1}=(1-3.6\\eta)b_t",
+            "description": "Compute both slopes at the old position, then update both parameters.",
+            "canvasConnection": "The rate at each row is the rate used to reach it."
+          },
+          {
+            "name": "A stable rate for this bowl",
+            "latex": "|1-\\eta|<1,\\quad |1-3.6\\eta|<1\\quad\\Rightarrow\\quad0<\\eta<5/9",
+            "description": "Both coordinates shrink in magnitude in this interval. Other surfaces have different limits.",
+            "canvasConnection": "Increasing the rate can cause a sign reversal before it causes growth."
           }
-        ],
-        handTrace: {
-          title: 'Trace It by Hand (2-Step Gradient Descent Calculation on Quadratic Bowl)',
-          description: 'Given surface $J(w, b) = 1.0(w - 1.0)^2 + 2.0(b - 2.0)^2$ with global minimum at $(1.0, 2.0)$, learning rate $\\alpha = 0.2$, and initial point $(w_0, b_0) = (0.0, 0.0)$.',
-          points: [
-            'Initial: (w_0, b_0) = (0.0, 0.0)',
-            'Learning rate: \\alpha = 0.2',
-            'Minimum: (w^*, b^*) = (1.0, 2.0)'
-          ],
-          steps: [
-            {
-              step: 'Step 1: Compute Initial Loss at (0.0, 0.0)',
-              heading: 'Evaluate cost function $J(0, 0)$',
-              latex: 'J(0, 0) = 1.0(0 - 1)^2 + 2.0(0 - 2)^2 = 1.0(1) + 2.0(4) = 1.0 + 8.0 = 9.0'
-            },
-            {
-              step: 'Step 2: Compute Gradient Vector at (0.0, 0.0)',
-              heading: 'Evaluate partial derivatives $\\frac{\\partial J}{\\partial w}$ and $\\frac{\\partial J}{\\partial b}$',
-              latex: '\\frac{\\partial J}{\\partial w} = 2(1.0)(0 - 1) = -2.0, \\quad \\frac{\\partial J}{\\partial b} = 2(2.0)(0 - 2) = -8.0 \\implies \\nabla J = \\begin{bmatrix} -2.0 \\\\ -8.0 \\end{bmatrix}'
-            },
-            {
-              step: 'Step 3: Perform Update 1 (Yielding $\\theta_1$)',
-              heading: 'Apply $\\theta_1 = \\theta_0 - \\alpha \\nabla J(\\theta_0)$ and evaluate new loss',
-              latex: 'w_1 = 0 - 0.2(-2.0) = 0.4, \\quad b_1 = 0 - 0.2(-8.0) = 1.6 \\implies J(0.4, 1.6) = 1.0(0.4 - 1)^2 + 2.0(1.6 - 2)^2 = 0.36 + 0.32 = 0.68'
-            },
-            {
-              step: 'Step 4: Perform Update 2 (Yielding $\\theta_2$)',
-              heading: 'Evaluate gradient at $(0.4, 1.6)$ and take second step',
-              latex: '\\nabla J(0.4, 1.6) = \\begin{bmatrix} 2(0.4 - 1) \\\\ 4(1.6 - 2) \\end{bmatrix} = \\begin{bmatrix} -1.2 \\\\ -1.6 \\end{bmatrix} \\implies w_2 = 0.4 - 0.2(-1.2) = 0.64, \\; b_2 = 1.6 - 0.2(-1.6) = 1.92'
-            }
-          ]
-        }
+        ]
       },
-      experiments: [
+      "experiments": [
         {
-          title: 'Overshooting & Numerical Divergence',
-          setup: 'Increase the Learning Rate slider to $\\alpha \\ge 1.15$ with 20 iterations.',
-          whatBreaks: 'The trajectory path oscillates wildly across the canyon walls with expanding amplitude; loss grows exponentially to infinity (NaN).',
-          whyItBreaks: 'When learning rate exceeds $\\frac{2}{\\lambda_{\\max}}$ (where $\\lambda_{\\max}$ is the maximum eigenvalue of the Hessian matrix), the step overshoots the opposite valley slope farther than the starting distance, causing instability.'
+          "title": "Frozen parameters",
+          "setup": "Set the rate to 0 away from the star and advance one step.",
+          "whatBreaks": "The point stays still despite a nonzero gradient.",
+          "whyItBreaks": "Multiplying either slope by zero gives a zero update.",
+          "tag": "Try it"
         },
         {
-          title: 'Sluggish Stagnation via Tiny Step Size',
-          setup: 'Lower the Learning Rate slider to $\\alpha = 0.02$.',
-          whatBreaks: 'The trajectory moves at a crawl, covering less than 15% of the distance to the minimum after 20 iterations.',
-          whyItBreaks: 'Step displacement $\\Delta \\theta = -\\alpha \\nabla J$ is directly proportional to $\\alpha$. When $\\alpha$ is too small, gradients diminish near the floor, requiring thousands of redundant steps.'
+          "title": "Overshoot",
+          "setup": "Restore defaults and use 0.6. Advance several times.",
+          "whatBreaks": "The b coordinate changes sign and grows.",
+          "whyItBreaks": "Each step multiplies b by −1.16. Compare with 0.18, which multiplies it by 0.352.",
+          "tag": "Try it"
         }
       ],
-      code: {
-        filename: 'gradient_descent.py',
-        snippet: `import numpy as np
-
-def run_gradient_descent(w_start=0.0, b_start=0.0, lr=0.2, iterations=15):
-    # Loss: J(w, b) = 1.0 * (w - 1.0)^2 + 2.0 * (b - 2.0)^2
-    w, b = w_start, b_start
-    history = []
-    
-    for i in range(iterations):
-        loss = 1.0 * (w - 1.0)**2 + 2.0 * (b - 2.0)**2
-        grad_w = 2.0 * 1.0 * (w - 1.0)
-        grad_b = 2.0 * 2.0 * (b - 2.0)
-        
-        history.append((w, b, loss))
-        w -= lr * grad_w
-        b -= lr * grad_b
-        
-    return history
-
-if __name__ == "__main__":
-    traj = run_gradient_descent(lr=0.2, iterations=6)
-    print("Iter |    w    |    b    |   Loss")
-    print("---------------------------------")
-    for i, (w, b, loss) in enumerate(traj):
-        print(f"{i:4d} | {w:7.4f} | {b:7.4f} | {loss:7.4f}")`
+      "faq": [
+        {
+          "q": "Why can a path zigzag while the loss drops?",
+          "a": "A negative multiplier flips the sign. If its magnitude stays below one, the distance still shrinks."
+        },
+        {
+          "q": "Does camera rotation change training?",
+          "a": "No. Only the drawing angle changes. The coordinates and cost in the table stay fixed."
+        },
+        {
+          "q": "How is this different from fitting a line?",
+          "a": "This bowl is defined directly. In regression the cost is calculated from observed data and can have a different minimum."
+        }
+      ],
+      "code": {
+        "filename": "gradient_descent.py",
+        "snippet": "from math import hypot, isfinite\n\ndef cost(w, b):\n    return 0.5 * w**2 + 1.8 * b**2\n\ndef gradient(w, b):\n    return w, 3.6 * b\n\ndef train(w, b, rates, tolerance=1e-6):\n    \"\"\"Record step zero, then one row per accepted update.\"\"\"\n    history = [(0, None, w, b, cost(w, b))]\n    for step, rate in enumerate(rates, start=1):\n        dw, db = gradient(w, b)\n        if hypot(dw, db) < tolerance:\n            break\n        if not 0 <= rate <= 2:\n            raise ValueError(\"Choose a rate in [0, 2]\")\n        next_w = w - rate * dw\n        next_b = b - rate * db\n        loss = cost(next_w, next_b)\n        if not isfinite(loss) or loss > 1e12:\n            break\n        w, b = next_w, next_b\n        history.append((step, rate, w, b, loss))\n    return history\n\nhistory = train(-3.2, 2.6, [0.18] * 80)",
+        "numpy": "import numpy as np\n\ndef train(w, b, rates, tolerance=1e-6):\n    point = np.array([w, b], dtype=float)\n    curvature = np.array([1.0, 3.6])\n\n    def cost(position):\n        return 0.5 * np.dot(curvature, position**2)\n\n    history = [(0, None, w, b, cost(point))]\n    for step, rate in enumerate(rates, start=1):\n        gradient = curvature * point\n        if np.linalg.norm(gradient) < tolerance:\n            break\n        if not 0 <= rate <= 2:\n            raise ValueError(\"Choose a rate in [0, 2]\")\n        candidate = point - rate * gradient\n        loss = cost(candidate)\n        if not np.isfinite(loss) or loss > 1e12:\n            break\n        point = candidate\n        history.append((step, rate, *point, loss))\n    return history\n\nhistory = train(-3.2, 2.6, [0.18] * 80)"
       },
-      complexity: [
+      "complexity": [
         {
-          stage: 'Iteration Step',
-          time: '$\\mathcal{O}(D)$',
-          space: '$\\mathcal{O}(D)$',
-          notes: 'Element-wise vector subtraction and scaling across $D$ parameter dimensions.'
+          "stage": "One update",
+          "time": "O(1)",
+          "space": "O(1)",
+          "notes": "Two scalar derivatives."
         },
         {
-          stage: 'Full Batch Gradient Evaluation',
-          time: '$\\mathcal{O}(N \\cdot D)$',
-          space: '$\\mathcal{O}(D)$',
-          notes: 'Requires computing and summing prediction errors across all $N$ data points.'
+          "stage": "Saved path",
+          "time": "O(T)",
+          "space": "O(T)",
+          "notes": "T is the number of recorded updates."
         }
       ],
-      faq: [
-        {
-          q: 'Why is the gradient vector perpendicular to the contour curves?',
-          a: 'A contour line represents points of constant loss ($J(\\theta) = C$). Moving along a contour line produces zero change in loss (directional derivative is 0). Because the directional derivative is the dot product $\\nabla J \\cdot u = 0$, the gradient must be perpendicular to the tangent of the contour.'
-        },
-        {
-          q: 'What is the difference between Batch, Stochastic (SGD), and Mini-Batch Gradient Descent?',
-          a: 'Batch Gradient Descent computes gradients using the entire dataset ($N$ points) per step. Stochastic Gradient Descent (SGD) computes gradients using 1 random point, making steps noisy but ultra-fast. Mini-Batch Gradient Descent strikes the ideal balance by using small batches (e.g., 32–256 points).'
-        },
-        {
-          q: 'Can standard Gradient Descent get trapped in local minima?',
-          a: 'For convex surfaces (like linear and logistic regression), all local minima are global minima. For non-convex deep neural networks, saddle points and plateaus are far more common hazards than true sub-optimal local minima.'
-        }
-      ],
-      related: [
-        {
-          id: 'loss-functions',
-          name: 'Loss Functions (MSE vs. MAE)',
-          badge: 'Prerequisite',
-          reason: 'Understand the error surfaces that gradient descent navigates.'
-        },
-        {
-          id: 'linear-regression',
-          name: 'Linear Regression (Studio)',
-          badge: 'Studio Engine',
-          reason: 'Watch gradient descent rotate and translate the regression line in real time.'
-        }
-      ]
+      "related": [],
+      "liveTrace": true
     },
-
     'overfitting-underfitting': {
       id: 'overfitting-underfitting',
       title: 'Overfitting & Underfitting',
@@ -4226,18 +4486,18 @@ if __name__ == "__main__":
       },
       experiments: [
         {
-          title: 'Perplexity = 3 Breakdown (Over-fragmented Islands)',
-          tag: 'Break It',
-          setup: 'Click "Break It" (sets Perplexity = 3 at 100% embedding progress).',
-          whatBreaks: 'The 4 true clusters shatter into tiny, disconnected pairs of points scattered across the canvas, destroying global cluster relationships.',
-          whyItBreaks: 'Perplexity defines the effective number of nearest neighbors each point considers. When set too low, points only preserve relations with their 1-2 nearest neighbors, losing global topology.'
+          title: 'When a nearby pair looks like a separate group',
+          tag: 'Small neighborhoods',
+          setup: 'Reset the view. Set the optimization step to 100 and compare perplexity 20 with 3.',
+          whatBreaks: 'A group can split into smaller islands. Check the original five features before interpreting an island as a new class.',
+          whyItBreaks: 'Low perplexity concentrates probability on a few close neighbors. Two subgroups can drift apart while preserving those local relationships.'
         },
         {
-          title: 'Perplexity = 45 Over-Merging (Global Smear)',
-          tag: 'Over-smoothing',
-          setup: 'Set Perplexity = 45 on 64 embedded points.',
-          whatBreaks: 'The 4 distinct clusters merge into one uniform, circular blob in the center of the canvas.',
-          whyItBreaks: 'When perplexity approaches the total dataset size, every point treats nearly every other point as a neighbor, causing Gaussian bandwidths $\sigma_i$ to inflate and washing out distinct local clusters.'
+          title: 'When a local distinction disappears',
+          tag: 'Large neighborhoods',
+          setup: 'Use the original 64 points. Hold the step at 100 and raise perplexity from 20 to 45.',
+          whatBreaks: 'Points from different groups may move closer together. The gap between groups on screen cannot measure their original separation.',
+          whyItBreaks: 'Each group has just 15 other members. An effective neighborhood of 45 must share probability across groups. This changes the objective, so comparing final KL values alone cannot pick the best perplexity.'
         }
       ],
       code: {
@@ -4356,7 +4616,7 @@ if __name__ == "__main__":
     `).join('');
 
     // Hand trace if present (e.g. for Linear Regression)
-    let handTraceHTML = '';
+    let handTraceHTML = data.liveTrace ? '<p class="edu-math-intro">Trace It by Hand · Choose a row above and substitute its values into these formulas.</p>' : '';
     if (data.math.handTrace) {
       const ht = data.math.handTrace;
       const ptsHTML = ht.points.map(pt => {
@@ -4419,9 +4679,9 @@ if __name__ == "__main__":
       <div class="edu-code-container">
         <div class="edu-code-bar">
           <span class="edu-code-filename">${data.code.filename}</span>
-          <button class="btn btn-sm copy-code-btn" type="button" id="copyCodeBtn" aria-label="Copy reference Python code">
+          <button class="btn btn-sm copy-code-btn" type="button" data-copy-code aria-label="Copy reference Python code">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            <span id="copyCodeText">Copy Code</span>
+            <span data-copy-text>Copy Code</span>
           </button>
         </div>
         <pre><code class="language-python">${escapeHTML(data.code.snippet)}</code></pre>
@@ -4479,12 +4739,6 @@ if __name__ == "__main__":
           </div>
           <h2 class="edu-title">${data.title}</h2>
           <p class="edu-summary">${data.summary}</p>
-          <div class="edu-prereqs-bar">
-            <span class="edu-prereqs-label">Prerequisites:</span>
-            <ul class="edu-prereqs-bar" style="margin:0; padding:0; list-style:none;">
-              ${prereqPills}
-            </ul>
-          </div>
         </header>
 
         <div class="edu-sections-grid">
@@ -4492,7 +4746,7 @@ if __name__ == "__main__":
           <article class="edu-card">
             <div class="edu-card-header">
               <h3 class="edu-card-title">
-                <span>Mathematical Theory &amp; Formulations</span>
+                <span>Theory and key formulas</span>
               </h3>
               <span class="edu-card-title-badge">LaTeX / KaTeX</span>
             </div>
@@ -4501,6 +4755,19 @@ if __name__ == "__main__":
               ${equationsHTML}
             </div>
             ${handTraceHTML}
+          </article>
+
+          <!-- 6. Frequently Asked Questions -->
+          <article class="edu-card">
+            <div class="edu-card-header">
+              <h3 class="edu-card-title">
+                <span>Questions and common mistakes</span>
+              </h3>
+              <span class="edu-card-title-badge">Conceptual FAQs</span>
+            </div>
+            <div class="edu-faq-list">
+              ${faqHTML}
+            </div>
           </article>
 
           <!-- 3. Break It / Experiments Explained -->
@@ -4514,17 +4781,6 @@ if __name__ == "__main__":
             <div class="edu-experiments-grid">
               ${experimentsHTML}
             </div>
-          </article>
-
-          <!-- 4. Python Implementation Reference -->
-          <article class="edu-card">
-            <div class="edu-card-header">
-              <h3 class="edu-card-title">
-                <span>Python Reference Implementation</span>
-              </h3>
-              <span class="edu-card-title-badge">NumPy &amp; Scikit-Learn</span>
-            </div>
-            ${codeHTML}
           </article>
 
           <!-- 5. Complexity Analysis -->
@@ -4552,31 +4808,23 @@ if __name__ == "__main__":
             </div>
           </article>
 
-          <!-- 6. Frequently Asked Questions -->
+          <!-- 4. Python Implementation Reference -->
           <article class="edu-card">
             <div class="edu-card-header">
               <h3 class="edu-card-title">
-                <span>Frequently Asked Questions &amp; Common Pitfalls</span>
+                <span>Python Reference Implementation</span>
               </h3>
-              <span class="edu-card-title-badge">Conceptual FAQs</span>
+              <span class="edu-card-title-badge">NumPy &amp; Scikit-Learn</span>
             </div>
-            <div class="edu-faq-list">
-              ${faqHTML}
+            <div class="lesson-switch">
+              <button type="button" class="btn btn-sm" data-version="snippet" aria-pressed="true">${data.code.numpy?"Loops":"Worked example"}</button>
+              ${data.code.numpy?'<button type="button" class="btn btn-sm" data-version="numpy" aria-pressed="false">NumPy</button>':''}
+              <button type="button" class="btn btn-sm" data-version="server" aria-pressed="false">Live Python</button>
+              <small role="status">Example inputs · copy to run in Python</small>
             </div>
+            ${codeHTML}
           </article>
 
-          <!-- 7. Related Algorithms -->
-          <article class="edu-card">
-            <div class="edu-card-header">
-              <h3 class="edu-card-title">
-                <span>Related Algorithms in Studio</span>
-              </h3>
-              <span class="edu-card-title-badge">Inductive Bias Compare</span>
-            </div>
-            <div class="edu-related-grid">
-              ${relatedHTML}
-            </div>
-          </article>
         </div>
       </div>
     `;
@@ -4586,7 +4834,7 @@ if __name__ == "__main__":
    * Main render function invoked on algorithm change or initial load
    */
   function renderEducationSection(algoId, targetContainer) {
-    const container = targetContainer || document.getElementById('labEducationSection') || document.getElementById('educationSection');
+    const container = targetContainer || document.getElementById('educationSection');
     if (!container) return;
 
     const data = EDUCATION_DATA[algoId];
@@ -4622,13 +4870,50 @@ if __name__ == "__main__":
       window.Prism.highlightAllUnder(container);
     }
 
+    const code = container.querySelector('pre code');
+    const note = container.querySelector('.lesson-switch small');
+    const versions = container.querySelectorAll('[data-version]');
+    const result = document.getElementById(container.id==='labEducationSection'?'labResults':'studioResults');
+    let source, current='snippet';
+    function showCode() {
+      if(!code || !note) return;
+      const actual = current==='server';
+      const payload = result?.payload;
+      if(actual && (!source || !payload))return;
+      const filename=container.querySelector('.edu-code-filename');
+      filename.textContent=actual?'lessons.py':data.code.filename;
+      note.textContent=actual?'Current inputs · copy to reproduce this calculation':'Example inputs · copy to run in Python';
+      code.textContent=actual ? source.source+'\nimport json\ncase = json.loads('+JSON.stringify(payload)+')\n'+
+        'x, y = np.asarray(case["points"], dtype=float).reshape(-1, 2).T\n'+
+        'result = '+source.function+'(x, y, case["params"], case["model"])\nprint(result["title"])\nprint(*result["columns"])\nfor row in result["rows"]:\n    print(*row)\n' : data.code[current];
+      if(window.Prism?.highlightElement)window.Prism.highlightElement(code);
+      versions.forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.version===current)));
+    }
+    if(result)result.refreshCode=()=>{if(current==='server')showCode();};
+    versions.forEach(btn=>btn.onclick=async()=>{
+      current=btn.dataset.version;
+      if(current==='server' && !source){
+        try {
+          const response=await fetch('/lessons/'+algoId+'/source');
+          if(!response.ok)throw Error();
+          source=await response.json();
+        } catch {
+          if(current==='server'){
+            current='snippet';showCode();
+            note.textContent='Start FastAPI to load the live calculation.';
+          }
+          return;
+        }
+      }
+      showCode();
+    });
     // 3. Attach Copy Code Button Handler
-    const copyBtn = container.querySelector('#copyCodeBtn') || document.getElementById('copyCodeBtn');
-    const copyText = container.querySelector('#copyCodeText') || document.getElementById('copyCodeText');
+    const copyBtn = container.querySelector('[data-copy-code]');
+    const copyText = container.querySelector('[data-copy-text]');
     if (copyBtn && copyText && data.code) {
       copyBtn.addEventListener('click', () => {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(data.code.snippet).then(() => {
+          navigator.clipboard.writeText(code.textContent).then(() => {
             copyText.textContent = 'Copied!';
             copyBtn.classList.add('active');
             setTimeout(() => {
@@ -4636,10 +4921,10 @@ if __name__ == "__main__":
               copyBtn.classList.remove('active');
             }, 2000);
           }).catch(() => {
-            fallbackCopy(data.code.snippet, copyText, copyBtn);
+            fallbackCopy(code.textContent, copyText, copyBtn);
           });
         } else {
-          fallbackCopy(data.code.snippet, copyText, copyBtn);
+          fallbackCopy(code.textContent, copyText, copyBtn);
         }
       });
     }

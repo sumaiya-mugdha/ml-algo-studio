@@ -532,7 +532,7 @@
     for (const p of points) {
       const target = Math.min(net.numClasses - 1, Math.max(0, p.label));
       const { probs } = forwardNN(net, p);
-      loss -= Math.log(Math.max(1e-12, probs[target]));
+      loss -= Math.log(probs[target]);
       let bestC = 0;
       for (let c = 1; c < probs.length; c++) {
         if (probs[c] > probs[bestC]) bestC = c;
@@ -634,7 +634,7 @@
       for (let i = 0; i < n; i++) {
         F[i] += lr * predictRegTree(tree, binPts[i]);
         const pr = Math.min(1 - 1e-12, Math.max(1e-12, sigmoid(F[i])));
-        loss -= binPts[i].label * Math.log(pr) + (1 - binPts[i].label) * Math.log(1 - pr);
+        loss += binaryLogLoss(F[i],binPts[i].label);
         if ((pr >= 0.5 ? 1 : 0) === binPts[i].label) stageCorrect++;
       }
       lossHistory.push(loss / n);

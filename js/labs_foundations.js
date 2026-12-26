@@ -646,6 +646,7 @@
         const gridX = [];
         for (let i = 0; i <= 60; i++) gridX.push(-3 + (6 * i) / 60);
         const preds = [];
+        s.trainingSets=[];
         const numRuns = s.resamples || 20;
         const deg = s.degree || 3;
         const noise = s.noise ?? 0.35;
@@ -657,6 +658,7 @@
             const x = -2.8 + rng() * 5.6;
             pts.push({ x, y: Math.sin(x) + (rng() - 0.5) * 2 * noise });
           }
+          s.trainingSets.push(pts.map(t=>[t.x,t.y]));
           const weights = solvePoly(pts, deg, 1e-4);
           const curve = gridX.map((x) => evalPoly(weights, x));
           preds.push(curve);

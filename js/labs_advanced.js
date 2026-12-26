@@ -189,6 +189,7 @@
         const predRBF = (x, y) => svm({x, y});
 
         const tree = window.MLAlgorithms.fitDecisionTree(pts, 3, 2);
+        s.fittedTree=tree;
         const predTree = (x, y) => window.MLAlgorithms.predictTree(tree, {x,y});
 
         const models = [
@@ -363,6 +364,7 @@
           pts.push({ x, y, z, r, label: 1 });
         }
 
+        s.displayRows=pts;
         const cosA = Math.cos(angle), sinA = Math.sin(angle);
         const tilt = elev;
 
@@ -840,19 +842,19 @@
     /* 16. t-SNE */
     't-sne': {
       bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
-      hint: 'Illustration only · The dots move toward preset centers. Drag to change progress.',
+      hint: 'Drag to change the optimization step. Colors identify the original groups and do not influence the fit.',
       pointControls: { label: 'Manifold View', addBatchLabel: '+ Add Cluster', resetLabel: 'Reset View' },
       controls: [
         { id: 'perp', label: 'Perplexity', min: 3, max: 45, step: 1, value: 20 },
-        { id: 'iter', label: 'Animation progress', min: 0, max: 100, step: 5, value: 85 }
+        { id: 'iter', label: 'Optimization step', min: 0, max: 100, step: 5, value: 85 }
       ],
       breakIt: {
-        label: 'Perplexity = 3 (Fragmented)',
+        label: 'Compare three nearby neighbors',
         apply: (s) => {
           s.perp = 3;
           s.iter = 100;
         },
-        note: 'Very low perplexity forces t-SNE to preserve only immediate nearest neighbors, shattering cohesive clusters into disconnected tiny pairs!'
+        note: 'Lower perplexity emphasizes nearby neighbors. Compare how the groups change.'
       },
       addPointsBatch(s) {
         s.extraClusters = Math.min(2, (s.extraClusters || 0) + 1);
@@ -880,53 +882,28 @@
           s.iter = Math.max(0, Math.min(100, Math.round(((pt.x + 4) / 8) * 100)));
         }
       },
-      render(canvas, s, ui) {
-        const { seeded, themeColors, setupCanvas } = utils();
-        const c = themeColors();
-        const { ctx, w, h } = setupCanvas(canvas);
-        ctx.fillStyle = c.bg;
-        ctx.fillRect(0, 0, w, h);
-
-        const rng = seeded(303);
-        const centers = [[-2.2, 1.8], [2.2, 1.6], [-1.9, -1.9], [2.1, -1.7], [0.0, 2.5], [0.0, -2.5]];
-        const colors = [c.blue, c.orange, c.green, c.purple, c.sky, c.red];
-        const numClusters = 4 + (s.extraClusters || 0);
-
-        const t = (s.iter ?? 85) / 100;
-        const perp = typeof s.perp === 'number' ? s.perp : 20;
-        const frag = perp < 8 ? (8 - perp) * 0.28 : 0;
-        const spread = perp > 35 ? 0.95 : 0.42;
-
-        let totalPts = 0;
-        for (let k = 0; k < numClusters; k++) {
-          for (let i = 0; i < 16; i++) {
-            totalPts++;
-            const x0 = (rng() - 0.5) * 4.2;
-            const y0 = (rng() - 0.5) * 4.2;
-            const subOffsetX = frag ? ((i % 3) - 1) * frag * 1.5 : 0;
-            const subOffsetY = frag ? ((i % 2) - 0.5) * frag * 1.5 : 0;
-            const x1 = centers[k][0] + subOffsetX + (rng() - 0.5) * spread * 2;
-            const y1 = centers[k][1] + subOffsetY + (rng() - 0.5) * spread * 2;
-            const x = x0 * (1 - t) + x1 * t;
-            const y = y0 * (1 - t) + y1 * t;
-            const px = ((x + 4) / 8) * w;
-            const py = h - ((y + 4) / 8) * h;
-            ctx.fillStyle = colors[k % colors.length];
-            ctx.beginPath();
-            ctx.arc(px, py, 4.8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = c.dark ? '#ffffff' : '#000000';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          }
+      render(canvas,s,ui){
+        const {themeColors,setupCanvas}=utils(), c=themeColors();
+        const {ctx,w,h}=setupCanvas(canvas);
+        ctx.fillStyle=c.bg;ctx.fillRect(0,0,w,h);
+        ctx.fillStyle=c.text;ctx.fillText('5D → 2D · Python t-SNE',16,30);
+        ui.setMetrics([{label:'Perplexity',value:String(s.perp)},{label:'Step',value:String(s.iter)},
+          {label:'Rows',value:String(16*(4+(s.extraClusters||0)))}]);
+      },
+      drawEmbedding(canvas,s,result){
+        if(!canvas)return;
+        const {themeColors,setupCanvas}=utils(), c=themeColors();
+        const {ctx,w,h}=setupCanvas(canvas);
+        const colors=[c.blue,c.orange,c.green,c.purple,c.sky,c.red];
+        const ix=result.columns.indexOf('map_x'), iy=result.columns.indexOf('map_y');
+        const extent=Math.max(...result.rows.map(r=>Math.max(Math.abs(r[ix]),Math.abs(r[iy]))),1e-9);
+        const scale=.44*Math.min(w,h)/extent;
+        ctx.fillStyle=c.bg;ctx.fillRect(0,0,w,h);
+        ctx.fillStyle=c.text;ctx.fillText('5D → 2D · Python t-SNE · axes rescaled to fit',12,18);
+        for(const r of result.rows){
+          ctx.fillStyle=colors[r[0]];ctx.beginPath();
+          ctx.arc(w/2+r[ix]*scale,h/2-r[iy]*scale,4,0,2*Math.PI);ctx.fill();
         }
-
-        ui.setMetrics([
-          { label: 'Perplexity', value: String(perp) },
-          { label: 'Illustrated layout', value: perp < 8 ? 'Over-fragmented (Islands)' : perp > 35 ? 'Global / Merged' : 'Balanced Local Manifold' },
-          { label: 'Progress', value: `${s.iter ?? 85}%` },
-          { label: 'Example points', value: `${totalPts} points` }
-        ]);
       }
     },
 
@@ -1021,6 +998,7 @@
           s.customPoints.forEach((p) => data.push([p.x, p.y, p.target]));
         }
 
+        s.displayRows=data.map(([x,y,label])=>({x,y,label}));
         const step = 10;
         for (let px = 0; px < w; px += step) {
           for (let py = 0; py < h; py += step) {
@@ -1314,6 +1292,7 @@
         ];
         const qi = Number(s.queryIdx) || 0;
         const raw = affinities[qi];
+        s.tokens=tokens; s.scores=raw;
         const peak = Math.max(...raw);
         const exps = raw.map(v => Math.exp((v-peak)/s.temp));
         const sum = exps.reduce((a, b) => a + b, 0);
