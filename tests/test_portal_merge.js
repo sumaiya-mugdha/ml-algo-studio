@@ -382,10 +382,20 @@ for (const g of catalog.GLOSSARY) {
 }
 
 // 5. Verify DOM IDs & Dual Theme/Surface CSS
-for (const id of ['view-home', 'view-visualizations', 'view-lab', 'labRoot', 'view-studio', 'view-path', 'view-glossary', 'view-about', 'surfaceToggleBtn', 'themeToggleBtn', 'searchModal']) {
+for (const id of ['view-home', 'view-visualizations', 'view-lab', 'labRoot', 'view-studio', 'view-path', 'view-glossary', 'view-about', 'studioChooser', 'beginStudio', 'themeToggleBtn', 'searchModal']) {
   assert(html.includes(`id="${id}"`), `Missing DOM ID: ${id}`);
 }
 assert(portalCss.includes(':root[data-theme="dark"]'));
-assert(portalCss.includes(':root[data-surface="flat"]'));
+assert(!portalCss.includes('data-surface'));
+assert(!html.includes('surfaceToggleBtn'));
 
 console.log(`ALL v4 INTEGRATION TESTS PASSED: 31 live algorithms (11 Studio + 20 rendered Labs), ${catalog.GLOSSARY.length} A-Z Glossary entries verified!`);
+
+let firstStep;
+gdLab.render(mockCanvas,{lr:0.18,steps:1},{setMetrics:m=>firstStep=m});
+assert(firstStep.some(m=>m.value === '(-2.6240, 0.9152)'));
+assert(firstStep.some(m=>m.value === (0.5*2.624**2+1.8*0.9152**2).toFixed(4)));
+let arena;
+dbLab.render(mockCanvas,{dataset:'moons',samples:40,noise:0.45,k:1},{setMetrics:m=>arena=m});
+assert.strictEqual(arena[0].value,'32 / 8');
+assert(arena[2].value.startsWith('100% / '));
