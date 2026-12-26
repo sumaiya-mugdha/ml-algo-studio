@@ -1,4 +1,4 @@
-// Automated Integration & Integrity Test for ML Algo Studio v4 (31 Live Algorithms + A-Z Glossary)
+// Automated Integration & Integrity Test for ML Algo Studio (31 Live Algorithms + A-Z Glossary)
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -33,11 +33,12 @@ const ctx = {
   requestAnimationFrame: (fn) => fn(),
   addEventListener: () => {},
   setTimeout: () => {},
+  clearInterval,
   URLSearchParams,
   Math, Number, Array, Object, String, Boolean, Set, Map, JSON
 };
 ctx.window = ctx;
-for (const file of ['js/algorithms.js', 'js/catalog.js', 'js/thumbnails.js', 'js/labs_foundations.js', 'js/labs_advanced.js', 'js/education.js', 'js/labs.js', 'js/portal.js']) {
+for (const file of ['js/algorithms.js', 'js/catalog.js', 'js/thumbnails.js', 'js/labs_foundations.js', 'js/labs_advanced.js', 'js/education.js', 'js/experiments.js', 'js/labs.js', 'js/portal.js']) {
   vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), ctx);
 }
 
@@ -75,6 +76,11 @@ const mockCanvas = {
 for (const a of labAlgos) {
   const def = labs[a.id];
   assert(def, `Missing lab implementation for ${a.id}`);
+  if (def.liveLesson) {
+    assert(['loss-functions','gradient-descent'].includes(a.id));
+    assert(thumbs.makeSVG(a.svgType,a.colorToken).includes('<svg'));
+    continue;
+  }
   const st = {};
   (def.controls || []).forEach((c) => { st[c.id] = c.value; });
   let metrics = [];
@@ -97,10 +103,21 @@ const liveLabAlgosToTest = [
   'dbscan', 't-sne'
 ];
 for (const fid of liveLabAlgosToTest) {
+  const elements=new Map();
+  const host={innerHTML:'', querySelector(sel){
+    if(!elements.has(sel)) elements.set(sel,{
+      value:'0.18',selectedIndex:0,textContent:'',style:{},dataset:{},
+      setAttribute(){},checkValidity(){return true},closest(){return this},
+      getBoundingClientRect(){return {top:0}},querySelector:q=>host.querySelector(q),
+      get children(){return Array(81).fill(this)}
+    });
+    return elements.get(sel);
+  }};
   let rootHtml = '';
   let eduHtml = '';
   ctx.document.getElementById = (id) => {
     if (id === 'labRoot') return {
+      querySelector: () => host,
       set innerHTML(v) { rootHtml = v; },
       get innerHTML() { return rootHtml; },
       querySelectorAll: () => []
@@ -119,6 +136,25 @@ for (const fid of liveLabAlgosToTest) {
     };
   };
   ctx.window.MLLabRunner.openLab(fid);
+  if(labs[fid].liveLesson){
+    assert(rootHtml.includes('id="experiment"') && !rootHtml.includes('Break It'));
+    const el=id=>host.querySelector('#xl'+id);
+    if(fid==='loss-functions'){
+      assert.strictEqual(el('Count').textContent,'8 points');
+      el('Add').onclick();
+      assert.strictEqual(el('Count').textContent,'9 points');
+      el('Delete').onclick();
+      assert.strictEqual(el('Count').textContent,'8 points');
+      el('Reset').onclick();
+    }else{
+      el('Next').onclick();
+      assert(el('Details').textContent.includes('-2.624'));
+      assert(el('Details').textContent.includes('0.9152'));
+      el('Prev').onclick();
+      assert(el('Details').textContent.includes('-3.2'));
+    }
+    continue;
+  }
   assert(rootHtml.includes('id="labEducationSection"'), `Lab ${fid} missing labEducationSection container`);
   assert(eduHtml.length > 500, `Lab ${fid} produced empty or truncated education content`);
   assert(eduHtml.includes('Trace It by Hand'), `Lab ${fid} missing Trace It by Hand section`);
@@ -139,24 +175,6 @@ assert.strictEqual(stModel.points.length, 40, 'Expected 40 points after sample s
 modelLab.resetPoints(stModel);
 assert.strictEqual(stModel.points, undefined, 'Expected resetPoints to clear custom points');
 
-const lossLab = labs['loss-functions'];
-const stLoss = { lossType: 'mse', outlierY: 1.8, samples: 16 };
-lossLab.addPoint(stLoss, { x: 1.0, y: 8.0 });
-assert.strictEqual(stLoss.points.length, 18, 'Expected 18 points after addPoint in loss-functions');
-lossLab.deletePoint(stLoss, { x: 1.0, y: 8.0 });
-assert.strictEqual(stLoss.points.length, 17, 'Expected 17 points after deletePoint in loss-functions');
-lossLab.addPointsBatch(stLoss);
-assert.strictEqual(stLoss.points.length, 21, 'Expected 21 points after addPointsBatch in loss-functions');
-const toPxLoss = (x, y) => ({ px: x * 50 + 200, py: 200 - y * 20 });
-const outPt = stLoss.points.find((p) => p.outlier);
-const outPos = toPxLoss(outPt.x, outPt.y);
-const dragLoss = lossLab.findDraggable(stLoss, outPt, toPxLoss, { px: outPos.px + 2, py: outPos.py - 2 });
-assert(dragLoss && dragLoss.type === 'outlier', 'Expected findDraggable to capture outlier in loss-functions');
-lossLab.onDrag(stLoss, dragLoss, { x: 3.0, y: 9.0 });
-assert.strictEqual(stLoss.outlierY, 9.0, 'Expected onDrag to update outlierY in loss-functions');
-lossLab.resetPoints(stLoss);
-assert.strictEqual(stLoss.points, undefined, 'Expected resetPoints to clear points in loss-functions');
-
 const overfitLab = labs['overfitting-underfitting'];
 const stOverfit = { degree: 3, noise: 0.35, samples: 12 };
 overfitLab.addPoint(stOverfit, { x: 1.2, y: 0.5 });
@@ -175,14 +193,6 @@ assert.strictEqual(firstTrain.x, -2.0, 'Expected onDrag to update training point
 assert.strictEqual(firstTrain.y, 1.1, 'Expected onDrag to update training point y');
 overfitLab.resetPoints(stOverfit);
 assert.strictEqual(stOverfit.trainPoints, undefined, 'Expected resetPoints to clear train points');
-
-const gdLab = labs['gradient-descent'];
-const stGD = { lr: 0.18, steps: 18 };
-gdLab.onCanvasClick(stGD, { x: 1.5, y: -2.0 });
-assert.strictEqual(stGD.startX, 1.5, 'Expected startX set via onCanvasClick in gradient-descent');
-assert.strictEqual(stGD.startY, -2.0, 'Expected startY set via onCanvasClick in gradient-descent');
-gdLab.resetPoints(stGD);
-assert.strictEqual(stGD.startX, undefined, 'Expected startX cleared on reset');
 
 // 3d. Verify Add / Delete / Drag / Controls on Batch 2 (Regression & Regularization)
 const polyLab = labs['polynomial-regression'];
@@ -389,13 +399,92 @@ assert(portalCss.includes(':root[data-theme="dark"]'));
 assert(!portalCss.includes('data-surface'));
 assert(!html.includes('surfaceToggleBtn'));
 
-console.log(`ALL v4 INTEGRATION TESTS PASSED: 31 live algorithms (11 Studio + 20 rendered Labs), ${catalog.GLOSSARY.length} A-Z Glossary entries verified!`);
+console.log(`PORTAL INTEGRATION TESTS PASSED: 31 live algorithms (11 Studio + 20 rendered Labs), ${catalog.GLOSSARY.length} A-Z Glossary entries verified!`);
 
-let firstStep;
-gdLab.render(mockCanvas,{lr:0.18,steps:1},{setMetrics:m=>firstStep=m});
-assert(firstStep.some(m=>m.value === '(-2.6240, 0.9152)'));
-assert(firstStep.some(m=>m.value === (0.5*2.624**2+1.8*0.9152**2).toFixed(4)));
 let arena;
 dbLab.render(mockCanvas,{dataset:'moons',samples:40,noise:0.45,k:1},{setMetrics:m=>arena=m});
 assert.strictEqual(arena[0].value,'32 / 8');
 assert(arena[2].value.startsWith('100% / '));
+
+// Values in the two worked examples, including threshold and constant data.
+const lesson = require('../js/experiments');
+const analyzeY = ys => lesson.analyze(ys.map((y,i)=>({id:i,x:i,y})),0,0);
+const five = analyzeY([0,0,0,0,10]);
+assert.deepStrictEqual([five.mae,five.mse,five.mu,five.sd,five.rows[4].z,five.rows[4].flag],[2,20,2,4,2,'IQR only']);
+const ten = analyzeY([...Array(9).fill(0),10]);
+assert.deepStrictEqual([ten.mae,ten.mse,ten.rows[9].z,ten.rows[9].flag],[1,10,3,'Both']);
+const flat = analyzeY(Array(9).fill(0));
+assert.deepStrictEqual([flat.mae,flat.mse,flat.rows[0].z],[0,0,null]);
+const first = lesson.descent(-3.2,2.6);
+const second = lesson.advance(first,.18);
+assert(Math.abs(first.j-17.288)<1e-10);
+assert(Math.abs(second.j-(.5*2.624**2+1.8*.9152**2))<1e-10);
+const trend = rate => {
+  const steps=[first];
+  for(let i=0;i<5;i++) steps.push(lesson.advance(steps.at(-1),rate));
+  return lesson.status(steps);
+};
+assert.strictEqual(trend(.18),'Converging');
+assert.strictEqual(trend(.6),'Diverging');
+assert.strictEqual(trend(0),'No movement');
+assert.strictEqual(lesson.status([lesson.descent(0,0)]),'Converged');
+
+// Exercise the actual picker against the application's compatibility rules.
+const picker={...ctx,document:{...ctx.document}};
+picker.window=picker;
+const list={children:[],append(b){this.children.push(b)},replaceChildren(){this.children=[]}};
+const nodes={studioChoices:list,beginStudio:{},pairNote:{}};
+picker.document.getElementById=id=>nodes[id];
+picker.document.createElement=()=>({setAttribute(name,value){this[name]=value}});
+vm.runInNewContext(appSrc,picker);
+vm.runInNewContext(fs.readFileSync(path.join(root,'js/portal.js'),'utf8')
+  .replace('function chooseModels()', 'window.testPicker=chooseModels; function chooseModels()'),picker);
+picker.testPicker();
+assert.strictEqual(new Set(list.children.map(b=>b.value)).size,31);
+assert(nodes.beginStudio.disabled);
+const classifiers=['knn','logistic_reg','svm','decision_tree','neural_net','random_forest','gradient_boosting','naive_bayes'];
+for(const button of list.children){
+  button.onclick();
+  assert(!nodes.beginStudio.disabled);
+  for(const other of list.children){
+    if(other===button)continue;
+    const allowed=classifiers.includes(button.value)&&classifiers.includes(other.value);
+    assert.strictEqual(other.disabled,!allowed,button.value+' vs '+other.value);
+  }
+  button.onclick();
+  assert(nodes.beginStudio.disabled);
+}
+console.log('Loss, descent and 31 Studio choices passed');
+
+const fitted=lesson.fits([-2,-1,0,1,2].map(x=>({x,y:2*x+1+(x===0?10:0)})));
+assert.deepStrictEqual(fitted,[{w:2,b:1,mae:2},{w:2,b:3,mse:16}]);
+assert.strictEqual(lesson.fits([{x:0,y:1},{x:0,y:3}]),null);
+const home={...ctx,document:{...ctx.document}};
+home.window=home;
+const homeButton=()=>({setAttribute(k,v){this[k]=v},classList:{toggle:noop}});
+const cards=catalog.LEARNING_PATH.map(stage=>({dataset:{stage:String(stage.num)},focus:noop}));
+const dialog={...homeButton(),querySelectorAll:()=>[],showModal:noop};
+const homeNodes={
+  homeRoot:{append:noop,querySelectorAll:q=>q==='[data-stage]'?cards:[]},
+  heroAccBadge:{},heroClassABtn:homeButton(),heroClassBBtn:homeButton(),heroResetBtn:{},
+  heroCanvas:{...mockCanvas,getBoundingClientRect:()=>({width:640,height:400,left:0,top:0}),
+    getContext:()=>({...mockCtx,rect:noop,clearRect:noop,scale:noop}),
+    addEventListener(k,fn){this[k]=fn}}
+};
+home.document.getElementById=id=>homeNodes[id];
+home.document.createElement=()=>dialog;
+vm.runInNewContext(fs.readFileSync(path.join(root,'js/home.js'),'utf8'),home);
+home.MLHome.renderHome();
+const initialBadge=homeNodes.heroAccBadge.textContent;
+assert(initialBadge.endsWith('16 pts'));
+homeNodes.heroClassBBtn.onclick();
+for(let i=0;i<3;i++)homeNodes.heroCanvas.click({clientX:60+i,clientY:75});
+assert(homeNodes.heroAccBadge.textContent.endsWith('19 pts'));
+homeNodes.heroResetBtn.onclick();
+assert.strictEqual(homeNodes.heroAccBadge.textContent,initialBadge);
+assert.strictEqual(homeNodes.heroClassABtn['aria-pressed'],'true');
+cards[0].onclick({preventDefault:noop});
+assert.strictEqual(dialog.innerHTML.match(/data-topic=/g).length,5);
+cards[1].onclick({preventDefault:noop});
+assert(!dialog.innerHTML.includes('data-topic="gradient-descent"'));
+console.log('Fitted lines, Home reset and stage topics passed');

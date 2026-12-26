@@ -22,6 +22,24 @@ class ReferenceTests(unittest.TestCase):
         self.points = [dict(x=x, y=y, label=int(c)) for (x,y),c in zip(self.x,self.y)]
         self.q = rng.normal(size=(60,2))
 
+    def test_regularization(self):
+        from sklearn.linear_model import Ridge, ElasticNet, Lasso
+        script = """
+        global.window=global;
+        require('./js/labs_foundations.js');
+        console.log(JSON.stringify([0,.4,1].map(t=>MLLabUtils.regularize(2,-.5,.6,.3,t))));
+        """
+        results = json.loads(subprocess.check_output(['node','-e',script]))
+        u = np.array([-1.,-1.,1.,1.])
+        v = np.array([-1.,1.,-1.,1.])
+        x = np.column_stack((u,.6*u+.8*v))
+        y = x @ np.array([2.,-.5])
+        models = [Ridge(alpha=len(x)*.3, fit_intercept=False),
+                  ElasticNet(alpha=.3,l1_ratio=.4,tol=1e-12,fit_intercept=False),
+                  Lasso(alpha=.3,tol=1e-12,fit_intercept=False)]
+        for got, model in zip(results,models):
+            np.testing.assert_allclose(got,model.fit(x,y).coef_,atol=1e-8,rtol=0)
+
     def test_reference(self):
         script = """
         const ml = require('./js/algorithms');
