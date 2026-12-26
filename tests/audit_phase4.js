@@ -66,6 +66,7 @@ const context = vm.createContext({
 });
 
 vm.runInContext(jsContent, context);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/catalog.js'),'utf8'),context);
 
 const EDUCATION_DATA = mockWindow.EDUCATION_DATA;
 const renderEducationSection = mockWindow.renderEducationSection;
@@ -75,15 +76,15 @@ const expectedAlgos = [
   'decision_tree', 'random_forest', 'gradient_boosting',
   'neural_net', 'kmeans', 'pca',
   // Foundations (Batch 1)
-  'what-is-a-model', 'loss-functions', 'gradient-descent', 'optimizers', 'overfitting-underfitting',
+  'what-is-a-model', 'loss-functions', 'gradient-descent', 'overfitting-underfitting',
   // Regression & Regularization (Batch 2)
-  'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression', 'elastic-net',
+  'polynomial-regression', 'bias-variance', 'ridge-regression', 'lasso-regression',
   // Classification (Batch 3)
   'decision-boundaries', 'kernel-trick',
   // Ensembles (Batch 4)
-  'bagging', 'adaboost',
+  'adaboost',
   // Unsupervised & Manifolds (Batch 5)
-  'dbscan', 't-sne'
+  'dbscan', 't-sne', 'activation-functions', 'perceptron', 'backpropagation', 'attention'
 ];
 
 console.log(`\n2. Algorithm Coverage (EDUCATION_DATA):`);
@@ -105,7 +106,7 @@ expectedAlgos.forEach(algoId => {
   const hasIntro = !!(data.title && data.difficulty && data.category && data.summary && data.prerequisites && data.prerequisites.length > 0);
   // 2. Math & Hand-Trace
   const hasMath = !!(data.math && data.math.intro && data.math.equations && data.math.equations.length > 0);
-  const hasHandTrace = !!(data.math && data.math.handTrace && data.math.handTrace.title && data.math.handTrace.points && data.math.handTrace.steps && data.math.handTrace.steps.length > 0);
+  const hasHandTrace = (data.liveTrace && data.code.numpy?.length > 200) || !!(data.math && data.math.handTrace && data.math.handTrace.title && data.math.handTrace.points && data.math.handTrace.steps && data.math.handTrace.steps.length > 0);
   // 3. Experiments
   const hasExperiments = !!(data.experiments && data.experiments.length >= 2 && data.experiments.every(e => e.title && e.setup && e.whatBreaks && e.whyItBreaks));
   // 4. Code Block
@@ -114,9 +115,10 @@ expectedAlgos.forEach(algoId => {
   const hasComplexity = !!(data.complexity && data.complexity.length >= 2 && data.complexity.every(c => c.stage && c.time && c.space && c.notes));
   // 6. FAQ
   const hasFaq = !!(data.faq && data.faq.length >= 3 && data.faq.every(f => f.q && f.a));
-  // 7. Related
-  const hasRelated = !!(data.related && data.related.length >= 2 && data.related.every(r => r.id && r.name && r.badge && r.reason));
-
+  // Navigation now comes from the shared catalog.
+  const catalog = mockWindow.MLCatalog;
+  const entry = catalog.ALGORITHMS.find(a => (a.studioId || a.id) === algoId);
+  const hasRelated = !!entry && [...entry.next,...entry.prerequisites].every(id=>catalog.getById(id));
   const passed = hasIntro && hasMath && hasHandTrace && hasExperiments && hasCode && hasComplexity && hasFaq && hasRelated;
   if (!passed) {
     console.error(`- Algorithm ${algoId} missing sections: intro=${hasIntro}, math=${hasMath}, handTrace=${hasHandTrace}, experiments=${hasExperiments}, code=${hasCode}, complexity=${hasComplexity}, faq=${hasFaq}, related=${hasRelated}`);
@@ -147,7 +149,9 @@ expectedAlgos.forEach(algoId => {
       return el;
     };
     renderEducationSection(algoId);
-    if (!renderedHTML || renderedHTML.length < 500) {
+    const order = ['Theory and key formulas','Questions and common mistakes','Experiments: What Breaks','Python Reference Implementation','Live Python'];
+    const indices = order.map(title=>renderedHTML.indexOf(title));
+    if (!renderedHTML || renderedHTML.length < 500 || indices.some((v,i)=>v<0 || (i && v<=indices[i-1]))) {
       console.error(`- Render output for ${algoId} appears incomplete (length: ${renderedHTML ? renderedHTML.length : 0})`);
       renderErrors++;
     }
@@ -162,4 +166,4 @@ if (!allSectionsValid || !allHandTracesValid || renderErrors > 0) {
   process.exitCode = 1;
 }
 
-console.log("\n=== ALL CHECKS PASSED ===");
+if(!process.exitCode)console.log("\n=== ALL CHECKS PASSED ===");

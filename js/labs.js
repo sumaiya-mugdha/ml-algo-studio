@@ -1,5 +1,5 @@
 /* ============================================================================
-   ML Algo Studio — Interactive Lab Runner (Powers the 20 Additional Visualizers)
+   ML Algo Studio — Interactive Lab Runner (Powers the 17 Additional Visualizers)
    ============================================================================ */
 
 (function () {
@@ -43,6 +43,8 @@
     const def = window.MLLabsRegistry[activeId];
     const canvas = document.getElementById('labCanvas');
     if (!def || !canvas) return;
+    const previous=document.getElementById('labLiveRows');
+    if(previous)previous.innerHTML='';
     def.render(canvas, activeState, { setMetrics: renderMetrics, setRows: (title,columns,rows) => {
       const host = document.getElementById('labLiveRows');
       if (!host) return;
@@ -51,6 +53,7 @@
         rows.map(row=>'<tr>'+row.map(v=>'<td>'+escapeHtml(v)+'</td>').join('')+'</tr>').join('')+
         '</tbody></table></div>';
     } });
+    window.LiveResults?.lab(activeId,activeState,def);
     if (activeId==='backpropagation') {
       const weight = document.getElementById('lab-ctrl-w2');
       if (weight?.closest) weight.closest('.control-row').hidden = activeState.layers===1;
@@ -136,6 +139,7 @@
     if (id === 'loss-functions' || id === 'gradient-descent') {
       activeId = null;
       cleanup = window.LiveExperiments.mount(root,id,meta,navChips);
+      window.renderEducationSection?.(id,document.getElementById('labEducationSection'));
       root.querySelectorAll('[data-open-algo]').forEach(btn => {
         btn.onclick = () => window.MLPortal.openAlgorithm(btn.dataset.openAlgo);
       });
@@ -173,7 +177,7 @@
               </div>
             </div>
             <div class="metrics-grid" id="labMetrics" style="margin-top:14px;"></div>
-            <div id="labLiveRows"></div>
+
           </div>
 
           <aside class="lab-controls-col">
@@ -223,6 +227,8 @@
           </aside>
         </div>
 
+        <section class="live-results" id="labResults" aria-label="Live Python calculations"></section>
+        <div id="labLiveRows"></div>
         <section class="education-section" id="labEducationSection" aria-label="Algorithm Theory &amp; Reference Guide" style="margin-top:32px;"></section>
         <div class="studio-path-nav" style="padding:0;margin-top:24px;">
           <div class="studio-path-col">
@@ -432,7 +438,7 @@
       });
     }
 
-    requestAnimationFrame(redraw);
+    redraw();
 
     if (typeof window.renderEducationSection === 'function') {
       const eduSec = document.getElementById('labEducationSection');

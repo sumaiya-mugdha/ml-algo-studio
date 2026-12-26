@@ -1,6 +1,6 @@
 /* ============================================================================
    ML Algo Studio — Interactive Labs Part 2: Classification, Ensembles,
-   Unsupervised & Neural/Deep Learning (10 Labs)
+   Unsupervised & Deep Learning (9 Labs)
    ============================================================================ */
 
 (function () {
@@ -189,6 +189,7 @@
         const predRBF = (x, y) => svm({x, y});
 
         const tree = window.MLAlgorithms.fitDecisionTree(pts, 3, 2);
+        s.fittedTree=tree;
         const predTree = (x, y) => window.MLAlgorithms.predictTree(tree, {x,y});
 
         const models = [
@@ -363,6 +364,7 @@
           pts.push({ x, y, z, r, label: 1 });
         }
 
+        s.displayRows=pts;
         const cosA = Math.cos(angle), sinA = Math.sin(angle);
         const tilt = elev;
 
@@ -450,226 +452,6 @@
           { label: 'Feature Map', value: kernelType === 'poly' ? 'φ(x) = (x, y, x²+y²)' : 'φ(x) = (x, y, e^(-γr²))' },
           { label: '3D Lift', value: `${(lift * 100).toFixed(0)}%` },
           { label: 'Sample Count', value: `${pts.length} points` }
-        ]);
-      }
-    },
-
-    /* 13. Bagging */
-    'bagging': {
-      bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
-      hint: 'Adjust number of bootstrap trees to see variance reduction · Drag points to test ensemble stability',
-      pointControls: { label: 'Ensemble Data Points', addBatchLabel: '+ Add Points', resetLabel: 'Reset Dataset' },
-      controls: [
-        { id: 'trees', label: 'Bootstrap Trees (M)', min: 1, max: 21, step: 2, value: 7 },
-        { id: 'depth', label: 'Tree Depth', min: 1, max: 4, step: 1, value: 2 },
-        { id: 'noise', label: 'Data Noise', min: 0.05, max: 0.45, step: 0.05, value: 0.18 },
-        { id: 'samples', label: 'Sample Count', min: 20, max: 60, step: 4, value: 36 }
-      ],
-      breakIt: {
-        label: 'Single Unstable Tree (M=1)',
-        apply: (s) => {
-          s.trees = 1;
-          s.depth = 4;
-          s.noise = 0.25;
-          delete s.points;
-        },
-        note: 'With only 1 tree, the decision boundary is boxy, fragile, and hyper-sensitive to individual noisy points. Increase M to smooth into a robust ensemble!'
-      },
-      getDefaultPoints(samples, noise) {
-        const { seeded } = utils();
-        const rng = seeded(42);
-        const randn = () => {
-          let u = 0, v = 0;
-          while (u === 0) u = rng();
-          while (v === 0) v = rng();
-          return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-        };
-        const n = typeof samples === 'number' && samples > 0 ? samples : 36;
-        const sp = typeof noise === 'number' ? noise : 0.18;
-        const pts = [];
-        const half = Math.floor(n / 2);
-        for (let i = 0; i < half; i++) {
-          const a = (Math.PI * i) / Math.max(1, half - 1);
-          pts.push({
-            x: Math.max(-3.5, Math.min(3.5, Math.cos(a) * 2.2 - 0.8 + randn() * 0.4 * sp * 3)),
-            y: Math.max(-3.5, Math.min(3.5, Math.sin(a) * 2.2 - 0.3 + randn() * 0.4 * sp * 3)),
-            label: 0
-          });
-          pts.push({
-            x: Math.max(-3.5, Math.min(3.5, 1.0 - Math.cos(a) * 2.2 + randn() * 0.4 * sp * 3)),
-            y: Math.max(-3.5, Math.min(3.5, 0.4 - Math.sin(a) * 2.2 + randn() * 0.4 * sp * 3)),
-            label: 1
-          });
-        }
-        return pts.slice(0, n);
-      },
-      addPointsBatch(s) {
-        s.samples = Math.min(60, (s.samples || 36) + 4);
-        s.points = this.getDefaultPoints(s.samples, s.noise || 0.18);
-      },
-      onControlChange(s, cid, val) {
-        if (cid === 'trees') s.trees = Number(val);
-        else if (cid === 'depth') s.depth = Number(val);
-        else if (cid === 'noise') {
-          s.noise = Number(val);
-          s.points = this.getDefaultPoints(s.samples || 36, s.noise);
-        } else if (cid === 'samples') {
-          s.samples = Number(val);
-          s.points = this.getDefaultPoints(s.samples, s.noise || 0.18);
-        }
-      },
-      addPoint(s, pt) {
-        if (!s.points) s.points = this.getDefaultPoints(s.samples || 36, s.noise || 0.18);
-        const lbl = s.points.length % 2;
-        s.points.push({ x: Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100)), y: Math.max(-3.8, Math.min(3.8, Math.round(pt.y * 100) / 100)), label: lbl });
-        s.samples = s.points.length;
-      },
-      deletePoint(s, pt) {
-        if (!s.points) s.points = this.getDefaultPoints(s.samples || 36, s.noise || 0.18);
-        if (!pt) {
-          s.points.pop();
-          s.samples = s.points.length;
-          return;
-        }
-        let bestIdx = -1, bestDist = 1.0;
-        for (let i = 0; i < s.points.length; i++) {
-          const d = Math.hypot(s.points[i].x - pt.x, s.points[i].y - pt.y);
-          if (d < bestDist) { bestDist = d; bestIdx = i; }
-        }
-        if (bestIdx !== -1) {
-          s.points.splice(bestIdx, 1);
-          s.samples = s.points.length;
-        }
-      },
-      resetPoints(s) {
-        delete s.points;
-        s.trees = 7;
-        s.depth = 2;
-        s.noise = 0.18;
-        s.samples = 36;
-      },
-      findDraggable(s, pt) {
-        const pts = s.points || this.getDefaultPoints(s.samples || 36, s.noise || 0.18);
-        if (!pts || !pts.length) return null;
-        let best = null, bestDist = 0.6;
-        for (let i = 0; i < pts.length; i++) {
-          const d = Math.hypot(pts[i].x - pt.x, pts[i].y - pt.y);
-          if (d < bestDist) { bestDist = d; best = { type: 'point', point: pts[i], index: i }; }
-        }
-        return best;
-      },
-      onDrag(s, handle, pt) {
-        if (handle.type === 'point' && handle.point) {
-          handle.point.x = Math.max(-3.8, Math.min(3.8, Math.round(pt.x * 100) / 100));
-          handle.point.y = Math.max(-3.8, Math.min(3.8, Math.round(pt.y * 100) / 100));
-        }
-      },
-      render(canvas, s, ui) {
-        const { seeded, themeColors, setupCanvas } = utils();
-        const c = themeColors();
-        const { ctx, w, h } = setupCanvas(canvas);
-
-        const pts = s.points || this.getDefaultPoints(s.samples || 36, s.noise || 0.18);
-        s.points = pts;
-
-        const numTrees = typeof s.trees === 'number' ? s.trees : 7;
-        const maxDepth = typeof s.depth === 'number' ? s.depth : 2;
-
-        // Build M bootstrap decision trees
-        const trees = [];
-        for (let t = 0; t < numTrees; t++) {
-          const rng = seeded(101 + t * 43);
-          // Draw N samples with replacement (Bootstrap)
-          const boot = [];
-          for (let i = 0; i < pts.length; i++) {
-            const idx = Math.floor(rng() * pts.length);
-            boot.push(pts[idx]);
-          }
-
-          function fitTree(sub, depth) {
-            if (!sub.length || depth >= maxDepth) {
-              const c1 = sub.filter((p) => p.label === 1).length;
-              return { leaf: true, prob: sub.length ? c1 / sub.length : 0.5 };
-            }
-            let bestG = 1.0, bestFeat = 'x', bestTh = 0;
-            for (const feat of ['x', 'y']) {
-              for (let i = 0; i < sub.length; i++) {
-                const th = sub[i][feat];
-                const left = sub.filter((p) => p[feat] <= th);
-                const right = sub.filter((p) => p[feat] > th);
-                if (!left.length || !right.length) continue;
-                const giniOf = (arr) => {
-                  const p1 = arr.filter((p) => p.label === 1).length / arr.length;
-                  return 1 - p1 * p1 - (1 - p1) * (1 - p1);
-                };
-                const g = (left.length / sub.length) * giniOf(left) + (right.length / sub.length) * giniOf(right);
-                if (g < bestG) { bestG = g; bestFeat = feat; bestTh = th; }
-              }
-            }
-            if (bestG >= 0.49) {
-              const c1 = sub.filter((p) => p.label === 1).length;
-              return { leaf: true, prob: c1 / sub.length };
-            }
-            return {
-              leaf: false,
-              feat: bestFeat,
-              th: bestTh,
-              left: fitTree(sub.filter((p) => p[bestFeat] <= bestTh), depth + 1),
-              right: fitTree(sub.filter((p) => p[bestFeat] > bestTh), depth + 1)
-            };
-          }
-          trees.push(fitTree(boot, 0));
-        }
-
-        function evalNode(node, x, y) {
-          if (node.leaf) return node.prob;
-          const val = node.feat === 'x' ? x : y;
-          return val <= node.th ? evalNode(node.left, x, y) : evalNode(node.right, x, y);
-        }
-
-        ui.setRows?.('Class 1 at (0, 0) · average the probabilities', ['Tree','Probability'],
-          trees.map((tree,i)=>[i+1,evalNode(tree,0,0).toFixed(4)]));
-        const predictProb = (x, y) => {
-          let sum = 0;
-          for (let i = 0; i < trees.length; i++) sum += evalNode(trees[i], x, y);
-          return sum / trees.length;
-        };
-
-        // Render decision boundary surface
-        const step = 8;
-        for (let px = 0; px < w; px += step) {
-          for (let py = 0; py < h; py += step) {
-            const wx = ((px + step * 0.5) / w) * 8 - 4;
-            const wy = (1 - (py + step * 0.5) / h) * 8 - 4;
-            const prob = predictProb(wx, wy);
-            ctx.fillStyle = prob >= 0.5
-              ? (c.dark ? `rgba(251,191,36,${0.10 + (prob - 0.5) * 0.40})` : `rgba(217,119,6,${0.08 + (prob - 0.5) * 0.35})`)
-              : (c.dark ? `rgba(96,165,250,${0.10 + (0.5 - prob) * 0.40})` : `rgba(37,99,235,${0.08 + (0.5 - prob) * 0.35})`);
-            ctx.fillRect(px, py, step, step);
-          }
-        }
-
-        let ok = 0;
-        for (const p of pts) {
-          const pr = predictProb(p.x, p.y);
-          const predLbl = pr >= 0.5 ? 1 : 0;
-          if (predLbl === p.label) ok++;
-          ctx.fillStyle = p.label === 0 ? c.blue : c.orange;
-          ctx.beginPath();
-          ctx.arc(((p.x + 4) / 8) * w, h - ((p.y + 4) / 8) * h, 4.8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = c.dark ? '#ffffff' : '#000000';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-        }
-
-        const acc = Math.round((ok / Math.max(1, pts.length)) * 100);
-        ui.setMetrics([
-          { label: 'Bagged Trees', value: `${numTrees} trees` },
-          { label: 'Tree Depth', value: `Depth ${maxDepth}` },
-          { label: 'Ensemble train accuracy', value: `${acc}%` },
-          { label:'Mean probability at (0, 0)', value:predictProb(0,0).toFixed(4) },
-          { label: 'Dataset Size', value: `${pts.length} points` }
         ]);
       }
     },
@@ -1060,19 +842,19 @@
     /* 16. t-SNE */
     't-sne': {
       bounds: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
-      hint: 'Illustration only · The dots move toward preset centers. Drag to change progress.',
+      hint: 'Drag to change the optimization step. Colors identify the original groups and do not influence the fit.',
       pointControls: { label: 'Manifold View', addBatchLabel: '+ Add Cluster', resetLabel: 'Reset View' },
       controls: [
         { id: 'perp', label: 'Perplexity', min: 3, max: 45, step: 1, value: 20 },
-        { id: 'iter', label: 'Animation progress', min: 0, max: 100, step: 5, value: 85 }
+        { id: 'iter', label: 'Optimization step', min: 0, max: 100, step: 5, value: 85 }
       ],
       breakIt: {
-        label: 'Perplexity = 3 (Fragmented)',
+        label: 'Compare three nearby neighbors',
         apply: (s) => {
           s.perp = 3;
           s.iter = 100;
         },
-        note: 'Very low perplexity forces t-SNE to preserve only immediate nearest neighbors, shattering cohesive clusters into disconnected tiny pairs!'
+        note: 'Lower perplexity emphasizes nearby neighbors. Compare how the groups change.'
       },
       addPointsBatch(s) {
         s.extraClusters = Math.min(2, (s.extraClusters || 0) + 1);
@@ -1100,53 +882,28 @@
           s.iter = Math.max(0, Math.min(100, Math.round(((pt.x + 4) / 8) * 100)));
         }
       },
-      render(canvas, s, ui) {
-        const { seeded, themeColors, setupCanvas } = utils();
-        const c = themeColors();
-        const { ctx, w, h } = setupCanvas(canvas);
-        ctx.fillStyle = c.bg;
-        ctx.fillRect(0, 0, w, h);
-
-        const rng = seeded(303);
-        const centers = [[-2.2, 1.8], [2.2, 1.6], [-1.9, -1.9], [2.1, -1.7], [0.0, 2.5], [0.0, -2.5]];
-        const colors = [c.blue, c.orange, c.green, c.purple, c.sky, c.red];
-        const numClusters = 4 + (s.extraClusters || 0);
-
-        const t = (s.iter ?? 85) / 100;
-        const perp = typeof s.perp === 'number' ? s.perp : 20;
-        const frag = perp < 8 ? (8 - perp) * 0.28 : 0;
-        const spread = perp > 35 ? 0.95 : 0.42;
-
-        let totalPts = 0;
-        for (let k = 0; k < numClusters; k++) {
-          for (let i = 0; i < 16; i++) {
-            totalPts++;
-            const x0 = (rng() - 0.5) * 4.2;
-            const y0 = (rng() - 0.5) * 4.2;
-            const subOffsetX = frag ? ((i % 3) - 1) * frag * 1.5 : 0;
-            const subOffsetY = frag ? ((i % 2) - 0.5) * frag * 1.5 : 0;
-            const x1 = centers[k][0] + subOffsetX + (rng() - 0.5) * spread * 2;
-            const y1 = centers[k][1] + subOffsetY + (rng() - 0.5) * spread * 2;
-            const x = x0 * (1 - t) + x1 * t;
-            const y = y0 * (1 - t) + y1 * t;
-            const px = ((x + 4) / 8) * w;
-            const py = h - ((y + 4) / 8) * h;
-            ctx.fillStyle = colors[k % colors.length];
-            ctx.beginPath();
-            ctx.arc(px, py, 4.8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = c.dark ? '#ffffff' : '#000000';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          }
+      render(canvas,s,ui){
+        const {themeColors,setupCanvas}=utils(), c=themeColors();
+        const {ctx,w,h}=setupCanvas(canvas);
+        ctx.fillStyle=c.bg;ctx.fillRect(0,0,w,h);
+        ctx.fillStyle=c.text;ctx.fillText('5D → 2D · Python t-SNE',16,30);
+        ui.setMetrics([{label:'Perplexity',value:String(s.perp)},{label:'Step',value:String(s.iter)},
+          {label:'Rows',value:String(16*(4+(s.extraClusters||0)))}]);
+      },
+      drawEmbedding(canvas,s,result){
+        if(!canvas)return;
+        const {themeColors,setupCanvas}=utils(), c=themeColors();
+        const {ctx,w,h}=setupCanvas(canvas);
+        const colors=[c.blue,c.orange,c.green,c.purple,c.sky,c.red];
+        const ix=result.columns.indexOf('map_x'), iy=result.columns.indexOf('map_y');
+        const extent=Math.max(...result.rows.map(r=>Math.max(Math.abs(r[ix]),Math.abs(r[iy]))),1e-9);
+        const scale=.44*Math.min(w,h)/extent;
+        ctx.fillStyle=c.bg;ctx.fillRect(0,0,w,h);
+        ctx.fillStyle=c.text;ctx.fillText('5D → 2D · Python t-SNE · axes rescaled to fit',12,18);
+        for(const r of result.rows){
+          ctx.fillStyle=colors[r[0]];ctx.beginPath();
+          ctx.arc(w/2+r[ix]*scale,h/2-r[iy]*scale,4,0,2*Math.PI);ctx.fill();
         }
-
-        ui.setMetrics([
-          { label: 'Perplexity', value: String(perp) },
-          { label: 'Illustrated layout', value: perp < 8 ? 'Over-fragmented (Islands)' : perp > 35 ? 'Global / Merged' : 'Balanced Local Manifold' },
-          { label: 'Progress', value: `${s.iter ?? 85}%` },
-          { label: 'Example points', value: `${totalPts} points` }
-        ]);
       }
     },
 
@@ -1241,6 +998,7 @@
           s.customPoints.forEach((p) => data.push([p.x, p.y, p.target]));
         }
 
+        s.displayRows=data.map(([x,y,label])=>({x,y,label}));
         const step = 10;
         for (let px = 0; px < w; px += step) {
           for (let py = 0; py < h; py += step) {
@@ -1534,6 +1292,7 @@
         ];
         const qi = Number(s.queryIdx) || 0;
         const raw = affinities[qi];
+        s.tokens=tokens; s.scores=raw;
         const peak = Math.max(...raw);
         const exps = raw.map(v => Math.exp((v-peak)/s.temp));
         const sum = exps.reduce((a, b) => a + b, 0);

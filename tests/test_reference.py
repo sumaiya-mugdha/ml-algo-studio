@@ -22,6 +22,18 @@ class ReferenceTests(unittest.TestCase):
         self.points = [dict(x=x, y=y, label=int(c)) for (x,y),c in zip(self.x,self.y)]
         self.q = rng.normal(size=(60,2))
 
+    def test_logistic_figures(self):
+        scores = [-1000, -30, -1.25, 0, 1.25, 30, 1000]
+        script = """
+        const ml = require('./js/algorithms');
+        const z = JSON.parse(process.argv[1]);
+        console.log(JSON.stringify(z.map(v => [ml.sigmoid(v), ml.binaryLogLoss(v,0), ml.binaryLogLoss(v,1)])));
+        """
+        result = json.loads(subprocess.check_output(['node','-e',script,json.dumps(scores)]))
+        z = np.array(scores)
+        expected = np.column_stack((np.exp(-np.logaddexp(0,-z)),np.logaddexp(0,z),np.logaddexp(0,-z)))
+        np.testing.assert_allclose(result,expected,rtol=1e-12,atol=1e-15)
+
     def test_regularization(self):
         from sklearn.linear_model import Ridge, ElasticNet, Lasso
         script = """

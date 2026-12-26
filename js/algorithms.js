@@ -28,9 +28,8 @@
   }
 
   function sigmoid(z) {
-    if (z > 35) return 1 - 1e-15;
-    if (z < -35) return 1e-15;
-    return 1 / (1 + Math.exp(-z));
+    const e = Math.exp(-Math.abs(z));
+    return z >= 0 ? 1 / (1 + e) : e / (1 + e);
   }
 
   function clampFinite(val, limit = 1e4) {
@@ -102,6 +101,11 @@
   }
 
   // 2. Logistic Regression (Binary Classification)
+  // Stable binary cross-entropy from the score, even if sigmoid rounds to 0 or 1.
+  function binaryLogLoss(z, label) {
+    return Math.max(label === 1 ? -z : z, 0) + Math.log1p(Math.exp(-Math.abs(z)));
+  }
+
   function stepLogisticRegression(points, state, lr) {
     const binPts = points.filter(p => p.label === 0 || p.label === 1);
     const n = binPts.length;
@@ -135,10 +139,9 @@
     if (n === 0) return { w1, w2, b, loss: 0, acc: 0, epoch, lossHistory: [], accHistory: [], diverged: false };
     let loss = 0, correct = 0;
     for (const p of binPts) {
-      const prob = sigmoid(w1 * p.x + w2 * p.y + b);
-      const clipped = Math.min(1 - 1e-12, Math.max(1e-12, prob));
-      loss -= p.label * Math.log(clipped) + (1 - p.label) * Math.log(1 - clipped);
-      if ((prob >= 0.5 ? 1 : 0) === p.label) correct++;
+      const z = w1 * p.x + w2 * p.y + b;
+      loss += binaryLogLoss(z, p.label);
+      if ((sigmoid(z) >= 0.5 ? 1 : 0) === p.label) correct++;
     }
     const avgLoss = loss / n;
     const acc = correct / n;
@@ -529,7 +532,7 @@
     for (const p of points) {
       const target = Math.min(net.numClasses - 1, Math.max(0, p.label));
       const { probs } = forwardNN(net, p);
-      loss -= Math.log(Math.max(1e-12, probs[target]));
+      loss -= Math.log(probs[target]);
       let bestC = 0;
       for (let c = 1; c < probs.length; c++) {
         if (probs[c] > probs[bestC]) bestC = c;
@@ -631,7 +634,7 @@
       for (let i = 0; i < n; i++) {
         F[i] += lr * predictRegTree(tree, binPts[i]);
         const pr = Math.min(1 - 1e-12, Math.max(1e-12, sigmoid(F[i])));
-        loss -= binPts[i].label * Math.log(pr) + (1 - binPts[i].label) * Math.log(1 - pr);
+        loss += binaryLogLoss(F[i],binPts[i].label);
         if ((pr >= 0.5 ? 1 : 0) === binPts[i].label) stageCorrect++;
       }
       lossHistory.push(loss / n);
@@ -879,6 +882,7 @@
     stepLinearRegressionGD,
     evalLinearRegression,
     getOLSResiduals,
+    sigmoid, binaryLogLoss,
     stepLogisticRegression,
     evalLogisticRegression,
     predictKNN,

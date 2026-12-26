@@ -1,5 +1,5 @@
 /* ============================================================================
-   ML Algo Studio — Visualizations Gallery (31 Live Interactive Topics)
+   ML Algo Studio — Visualizations Gallery (28 Live Interactive Topics)
    ============================================================================ */
 
 (function () {

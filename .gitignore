@@ -8,4 +8,4 @@ Thumbs.db
 node_modules/
 dist/
 build/
-__pycach
+__pycache__/
